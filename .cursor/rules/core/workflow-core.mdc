@@ -6,7 +6,9 @@ alwaysApply: true
 # Workflow — Core
 
 Applies to every project regardless of team size or archetype. This repo uses
-the `workflow-solo` overlay (`.cursor/rules/overlays/workflow-solo.mdc`).
+the `workflow-solo` overlay (`.cursor/rules/overlays/workflow-solo.mdc`) with
+the `workflow-agent-review-solo` overlay
+(`.cursor/rules/overlays/workflow-agent-review-solo.mdc`).
 
 - Make minimal, focused changes; do not refactor unrelated code in the same
   change.
