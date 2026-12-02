@@ -13,7 +13,6 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <AssemblyName>stressor</AssemblyName>
-        <Version>1.0.0-beta</Version>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
