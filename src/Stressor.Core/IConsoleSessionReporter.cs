@@ -6,6 +6,12 @@ public interface IConsoleSessionReporter
     /// <summary>Writes the session header and configuration summary.</summary>
     void WriteSessionStart(StressTestOptions options);
 
+    /// <summary>Writes a single line when the warm-up phase begins.</summary>
+    void WriteWarmupStart(StressTestOptions options);
+
+    /// <summary>Writes a single summary line when the warm-up phase ends.</summary>
+    void WriteWarmupComplete(WarmupPhaseSummary summary);
+
     /// <summary>Writes the resolved session plan without sending requests.</summary>
     void WriteDryRunPlan(StressTestOptions options, int payloadCount);
 

@@ -69,4 +69,10 @@ public sealed record StressTestConfigurationValues
 
     /// <summary>Whether dry-run was explicitly set in config or CLI.</summary>
     public bool DryRunSpecified { get; init; }
+
+    /// <summary>Warm-up phase duration before the measured session.</summary>
+    public string? Warmup { get; init; }
+
+    /// <summary>Whether warm-up was explicitly set in config or CLI.</summary>
+    public bool WarmupSpecified { get; init; }
 }

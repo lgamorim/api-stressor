@@ -185,6 +185,7 @@ public class StressorAppRunnerTests
             Assert.Contains("Exit codes:", output);
             Assert.Contains("--cycles", output);
             Assert.Contains("--duration", output);
+            Assert.Contains("--warmup", output);
             Assert.Contains("--progress", output);
             Assert.Contains("default: 1", output, StringComparison.OrdinalIgnoreCase);
 
@@ -848,6 +849,34 @@ public class StressorAppRunnerTests
         await stressTestRunner.Received(1).RunAsync(
             Arg.Is<StressTestOptions>(o => o.Duration == TimeSpan.FromMinutes(5)),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_BindWarmup_When_WarmupExplicit()
+    {
+        var stressTestRunner = Substitute.For<IStressTestRunner>();
+        stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
+
+        await ExecuteWithRunner(stressTestRunner, CreateArgs(warmup: "30s"));
+
+        await stressTestRunner.Received(1).RunAsync(
+            Arg.Is<StressTestOptions>(o => o.Warmup == TimeSpan.FromSeconds(30)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void Should_ReturnExitCodeZero_When_WarmupFailuresButMeasuredSucceeded()
+    {
+        var options = CreateOptions() with { Warmup = TimeSpan.FromSeconds(30) };
+        var warmupSummary = new WarmupPhaseSummary(1, 0, 1, 0);
+        var report = new SessionReport(
+            options,
+            [new RequestOutcome(1, 1, true, false, 200, TimeSpan.Zero, null)],
+            false,
+            warmupSummary);
+
+        Assert.Equal(0, StressorAppRunner.MapExitCode(report));
     }
 
     [Fact]
@@ -1576,7 +1605,7 @@ public class StressorAppRunnerTests
         return path;
     }
 
-    private static string[] CreateArgs(string? method = "POST", string? auth = null, string? verbose = null, string? load = null, string? cycles = null, string? batch = null, string? requests = null, string? duration = null, bool progress = false, bool dryRun = false)
+    private static string[] CreateArgs(string? method = "POST", string? auth = null, string? verbose = null, string? load = null, string? cycles = null, string? batch = null, string? requests = null, string? duration = null, string? warmup = null, bool progress = false, bool dryRun = false)
     {
         var args = new List<string>
         {
@@ -1626,6 +1655,12 @@ public class StressorAppRunnerTests
         {
             args.Add("--duration");
             args.Add(duration);
+        }
+
+        if (warmup is not null)
+        {
+            args.Add("--warmup");
+            args.Add(warmup);
         }
 
         if (progress)

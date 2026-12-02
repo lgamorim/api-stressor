@@ -97,6 +97,8 @@ public static class StressorAppHelp
         output.WriteLine("  --cycle-interval is the minimum wait after a cycle completes before the next cycle starts (default: 0s).");
         output.WriteLine("  --duration runs repeated cycles until the wall-clock time budget elapses (alternative to --cycles).");
         output.WriteLine("  --duration and --cycles are mutually exclusive.");
+        output.WriteLine("  --warmup runs traffic before the measured session for the given duration (same formats as --interval).");
+        output.WriteLine("  Warm-up results are excluded from exit code, session summary, and JSON outcomes.");
         output.WriteLine("  Total requests in a cycle-limited session = requests x cycles.");
         output.WriteLine("  Use --verbose failures to print detail only for failed or cancelled requests.");
         output.WriteLine("  Use --verbose full to print detail for every request (short smoke/debug runs).");

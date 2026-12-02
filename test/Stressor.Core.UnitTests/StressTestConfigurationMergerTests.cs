@@ -125,6 +125,20 @@ public class StressTestConfigurationMergerTests
     }
 
     [Fact]
+    public void Should_MergeConfigWarmup_When_DocumentProvidesWarmup()
+    {
+        var document = new StressTestScenarioDocument
+        {
+            Warmup = "30s"
+        };
+
+        var merged = StressTestConfigurationMerger.Merge(document, null, new StressTestCliOverrides());
+
+        Assert.Equal("30s", merged.Warmup);
+        Assert.True(merged.WarmupSpecified);
+    }
+
+    [Fact]
     public void Should_MergeConfigDuration_When_DocumentProvidesDuration()
     {
         var document = new StressTestScenarioDocument
@@ -157,6 +171,40 @@ public class StressTestConfigurationMergerTests
 
         Assert.Equal("10m", merged.Duration);
         Assert.True(merged.DurationSpecified);
+    }
+
+    [Fact]
+    public void Should_OverrideConfigWarmup_When_CliExplicit()
+    {
+        var document = new StressTestScenarioDocument
+        {
+            Warmup = "30s"
+        };
+
+        var cli = new StressTestCliOverrides
+        {
+            SpecifiedOptions = new HashSet<string> { StressTestConfigurationOptionNames.Warmup },
+            Warmup = "60s"
+        };
+
+        var merged = StressTestConfigurationMerger.Merge(document, null, cli);
+
+        Assert.Equal("60s", merged.Warmup);
+        Assert.True(merged.WarmupSpecified);
+    }
+
+    [Fact]
+    public void Should_KeepConfigWarmup_When_CliOmitsWarmupFlag()
+    {
+        var document = new StressTestScenarioDocument
+        {
+            Warmup = "30s"
+        };
+
+        var merged = StressTestConfigurationMerger.Merge(document, null, new StressTestCliOverrides());
+
+        Assert.Equal("30s", merged.Warmup);
+        Assert.True(merged.WarmupSpecified);
     }
 
     [Fact]

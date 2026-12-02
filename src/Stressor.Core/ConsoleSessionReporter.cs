@@ -28,6 +28,15 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
     }
 
     /// <inheritdoc />
+    public void WriteWarmupStart(StressTestOptions options) =>
+        _output.WriteLine($"Warm-up starting ({FormatInterval(options.Warmup!.Value)})"); // Runner calls only when HasWarmup.
+
+    /// <inheritdoc />
+    public void WriteWarmupComplete(WarmupPhaseSummary summary) =>
+        _output.WriteLine(
+            $"Warm-up complete  OK {summary.Succeeded.ToString(CultureInfo.InvariantCulture)}  Fail {summary.Failed.ToString(CultureInfo.InvariantCulture)}  Cancelled {summary.Cancelled.ToString(CultureInfo.InvariantCulture)}");
+
+    /// <inheritdoc />
     public void WriteDryRunPlan(StressTestOptions options, int payloadCount)
     {
         _output.WriteLine("Dry run — no requests will be sent");
@@ -100,6 +109,11 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
         if (options.Progress)
         {
             _output.WriteLine("  Progress: on");
+        }
+
+        if (options.HasWarmup)
+        {
+            _output.WriteLine($"  Warm-up: {FormatInterval(options.Warmup!.Value)} (excluded from results)"); // Guarded by HasWarmup.
         }
     }
 

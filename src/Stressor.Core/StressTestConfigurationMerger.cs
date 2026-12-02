@@ -38,6 +38,8 @@ public static class StressTestConfigurationMerger
                 CycleInterval = document.CycleInterval ?? values.CycleInterval,
                 Report = ResolveConfigRelativePath(document.Report, configFilePath, fromConfig: true),
                 Duration = document.Duration,
+                Warmup = document.Warmup,
+                WarmupSpecified = document.Warmup is not null,
                 CyclesSpecified = document.Cycles is not null,
                 DurationSpecified = document.Duration is not null,
                 Progress = document.Progress ?? values.Progress,
@@ -87,6 +89,15 @@ public static class StressTestConfigurationMerger
             {
                 Duration = cli.Duration,
                 DurationSpecified = true
+            };
+        }
+
+        if (cli.IsSpecified(StressTestConfigurationOptionNames.Warmup) && cli.Warmup is not null)
+        {
+            values = values with
+            {
+                Warmup = cli.Warmup,
+                WarmupSpecified = true
             };
         }
 

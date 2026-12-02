@@ -43,4 +43,10 @@ public sealed record StressTestOptions(
 
     /// <summary>Whether to validate configuration and print the plan without sending requests.</summary>
     public bool DryRun { get; init; }
+
+    /// <summary>Wall-clock warm-up phase duration before the measured session.</summary>
+    public TimeSpan? Warmup { get; init; }
+
+    /// <summary>Whether a warm-up phase is configured.</summary>
+    public bool HasWarmup => Warmup is not null;
 }

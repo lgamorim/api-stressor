@@ -107,6 +107,45 @@ public class SessionReportMapperTests
     }
 
     [Fact]
+    public void Should_MapWarmupMs_When_WarmupConfigured()
+    {
+        var options = CreateOptions() with { Warmup = TimeSpan.FromSeconds(30) };
+        var report = new SessionReport(options, [], false);
+
+        var document = SessionReportMapper.ToDocument(report, 0, "1.0.0-beta", CompletedAt);
+
+        Assert.Equal(1, document.SchemaVersion);
+        Assert.Equal(30_000, document.Configuration.WarmupMs);
+    }
+
+    [Fact]
+    public void Should_MapNullWarmupMs_When_NoWarmup()
+    {
+        var report = new SessionReport(CreateOptions(), [], false);
+
+        var document = SessionReportMapper.ToDocument(report, 0, "1.0.0-beta", CompletedAt);
+
+        Assert.Null(document.Configuration.WarmupMs);
+        Assert.Null(document.Warmup);
+    }
+
+    [Fact]
+    public void Should_MapWarmupSummaryBlock_When_WarmupCompleted()
+    {
+        var options = CreateOptions() with { Warmup = TimeSpan.FromSeconds(30) };
+        var warmupSummary = new WarmupPhaseSummary(5, 4, 1, 0);
+        var report = new SessionReport(options, [], false, warmupSummary);
+
+        var document = SessionReportMapper.ToDocument(report, 0, "1.0.0-beta", CompletedAt);
+
+        Assert.NotNull(document.Warmup);
+        Assert.Equal(5, document.Warmup.TotalRequests);
+        Assert.Equal(4, document.Warmup.Succeeded);
+        Assert.Equal(1, document.Warmup.Failed);
+        Assert.Equal(0, document.Warmup.Cancelled);
+    }
+
+    [Fact]
     public void Should_MapProgress_When_ProgressEnabled()
     {
         var options = CreateOptions() with { Progress = true };

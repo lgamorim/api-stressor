@@ -7,11 +7,13 @@ public sealed class SessionReport
     public SessionReport(
         StressTestOptions options,
         IReadOnlyList<RequestOutcome> outcomes,
-        bool wasCancelled)
+        bool wasCancelled,
+        WarmupPhaseSummary? warmupSummary = null)
     {
         Options = options;
         Outcomes = outcomes;
         WasCancelled = wasCancelled;
+        WarmupSummary = warmupSummary;
     }
 
     /// <summary>Options used for the session.</summary>
@@ -22,6 +24,9 @@ public sealed class SessionReport
 
     /// <summary>Whether the session ended due to cancellation.</summary>
     public bool WasCancelled { get; }
+
+    /// <summary>Aggregated warm-up phase results, when a warm-up was configured.</summary>
+    public WarmupPhaseSummary? WarmupSummary { get; }
 
     /// <summary>Total number of requests attempted.</summary>
     public int TotalRequests => Outcomes.Count;

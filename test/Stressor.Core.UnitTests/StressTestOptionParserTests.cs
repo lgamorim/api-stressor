@@ -173,6 +173,80 @@ public class StressTestOptionParserTests
             && e.Contains("cycles", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public void Should_CreateOptionsWithWarmup_When_ValidConfiguration()
+    {
+        var values = CreateValidValues() with
+        {
+            Warmup = "30s",
+            WarmupSpecified = true
+        };
+
+        var (options, errors) = StressTestOptionParser.TryCreateOptions(values);
+
+        Assert.NotNull(options);
+        Assert.Empty(errors);
+        Assert.Equal(TimeSpan.FromSeconds(30), options.Warmup);
+    }
+
+    [Theory]
+    [InlineData("0s")]
+    [InlineData("-1s")]
+    public void Should_ReturnError_When_WarmupZeroOrNegative(string warmup)
+    {
+        var values = CreateValidValues() with
+        {
+            Warmup = warmup,
+            WarmupSpecified = true
+        };
+
+        var (options, errors) = StressTestOptionParser.TryCreateOptions(values);
+
+        Assert.Null(options);
+        Assert.Contains(errors, e => e.Contains("Warm-up", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Should_ReturnError_When_WarmupInvalidFormat()
+    {
+        var values = CreateValidValues() with
+        {
+            Warmup = "not-a-duration",
+            WarmupSpecified = true
+        };
+
+        var (options, errors) = StressTestOptionParser.TryCreateOptions(values);
+
+        Assert.Null(options);
+        Assert.Contains(errors, e => e.Contains("Warm-up", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Should_CreateOptionsWithoutWarmup_When_NotSpecified()
+    {
+        var (options, errors) = StressTestOptionParser.TryCreateOptions(CreateValidValues());
+
+        Assert.NotNull(options);
+        Assert.Empty(errors);
+        Assert.False(options.HasWarmup);
+        Assert.Null(options.Warmup);
+    }
+
+    [Theory]
+    [InlineData("30s", 30_000)]
+    [InlineData("500ms", 500)]
+    [InlineData("00:00:30", 30_000)]
+    public void Should_ParseWarmup_When_ValidFormats(string value, double expectedMilliseconds)
+    {
+        var values = CreateValidValues() with { Warmup = value, WarmupSpecified = true };
+
+        var (options, errors) = StressTestOptionParser.TryCreateOptions(values);
+
+        Assert.NotNull(options);
+        Assert.Empty(errors);
+        Assert.Equal(expectedMilliseconds, options.Warmup!.Value.TotalMilliseconds);
+    }
+
     [Theory]
     [InlineData("0s")]
     [InlineData("-1s")]

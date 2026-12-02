@@ -57,6 +57,9 @@ public sealed record StressTestCliOverrides
     /// <summary>Session duration from the CLI.</summary>
     public string? Duration { get; init; }
 
+    /// <summary>Warm-up phase duration from the CLI.</summary>
+    public string? Warmup { get; init; }
+
     /// <summary>Whether progress output is enabled from the CLI.</summary>
     public bool Progress { get; init; }
 

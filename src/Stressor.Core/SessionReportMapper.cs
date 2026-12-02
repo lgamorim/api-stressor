@@ -25,6 +25,7 @@ public static class SessionReportMapper
                 RequestsPerCycle = options.RequestsPerInterval,
                 Cycles = options.IsDurationLimited ? null : options.Cycles,
                 DurationMs = options.IsDurationLimited ? ToMilliseconds(options.Duration!.Value) : null,
+                WarmupMs = options.HasWarmup ? ToMilliseconds(options.Warmup!.Value) : null, // HasWarmup implies Warmup is set.
                 IntervalMs = ToMilliseconds(options.Interval),
                 Load = FormatLoadMode(options.Load),
                 Batch = options.Batch,
@@ -44,9 +45,21 @@ public static class SessionReportMapper
                 Cancelled = report.CancelledCount,
                 LatencyMs = MapLatency(report)
             },
-            Outcomes = MapOutcomes(report.Outcomes)
+            Outcomes = MapOutcomes(report.Outcomes),
+            Warmup = MapWarmupSummary(report.WarmupSummary)
         };
     }
+
+    private static SessionReportWarmupSummaryDocument? MapWarmupSummary(WarmupPhaseSummary? summary) =>
+        summary is null
+            ? null
+            : new SessionReportWarmupSummaryDocument
+            {
+                TotalRequests = summary.TotalRequests,
+                Succeeded = summary.Succeeded,
+                Failed = summary.Failed,
+                Cancelled = summary.Cancelled
+            };
 
     private static SessionReportLatencyDocument? MapLatency(SessionReport report)
     {

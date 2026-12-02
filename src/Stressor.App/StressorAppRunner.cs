@@ -159,6 +159,10 @@ public sealed class StressorAppRunner
         {
             Description = "Wall-clock session duration (alternative to --cycles; e.g. 5m, 300s, 00:05:00)"
         };
+        var warmupOption = new Option<string?>("--warmup")
+        {
+            Description = "Warm-up phase duration before the measured session (e.g. 30s, 500ms, 00:00:30)"
+        };
         var reportOption = new Option<string?>("--report")
         {
             Description = "Path to write a JSON session report after completion"
@@ -189,6 +193,7 @@ public sealed class StressorAppRunner
         rootCommand.Options.Add(cyclesOption);
         rootCommand.Options.Add(cycleIntervalOption);
         rootCommand.Options.Add(durationOption);
+        rootCommand.Options.Add(warmupOption);
         rootCommand.Options.Add(reportOption);
         rootCommand.Options.Add(progressOption);
         rootCommand.Options.Add(dryRunOption);
@@ -230,6 +235,7 @@ public sealed class StressorAppRunner
                 timeoutOption,
                 cycleIntervalOption,
                 durationOption,
+                warmupOption,
                 reportOption,
                 progressOption,
                 dryRunOption);
@@ -324,6 +330,7 @@ public sealed class StressorAppRunner
         Option<string> timeoutOption,
         Option<string> cycleIntervalOption,
         Option<string?> durationOption,
+        Option<string?> warmupOption,
         Option<string?> reportOption,
         Option<bool> progressOption,
         Option<bool> dryRunOption)
@@ -410,6 +417,11 @@ public sealed class StressorAppRunner
             specified.Add(StressTestConfigurationOptionNames.Duration);
         }
 
+        if (IsOptionSpecified(parseResult, warmupOption))
+        {
+            specified.Add(StressTestConfigurationOptionNames.Warmup);
+        }
+
         if (IsOptionSpecified(parseResult, reportOption))
         {
             specified.Add(StressTestConfigurationOptionNames.Report);
@@ -444,6 +456,7 @@ public sealed class StressorAppRunner
             Timeout = parseResult.GetValue(timeoutOption),
             CycleInterval = parseResult.GetValue(cycleIntervalOption),
             Duration = parseResult.GetValue(durationOption),
+            Warmup = parseResult.GetValue(warmupOption),
             Report = parseResult.GetValue(reportOption),
             Progress = parseResult.GetValue(progressOption),
             DryRun = parseResult.GetValue(dryRunOption)

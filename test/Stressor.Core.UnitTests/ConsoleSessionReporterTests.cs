@@ -678,6 +678,65 @@ public class ConsoleSessionReporterTests
     }
 
     [Fact]
+    public void Should_PrintWarmupInDryRunPlan_When_WarmupSet()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var options = CreateOptions() with { Warmup = TimeSpan.FromSeconds(30) };
+
+        reporter.WriteDryRunPlan(options, 1);
+
+        Assert.Contains("Warm-up: 30s (excluded from results)", writer.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_PrintWarmupStartLine_When_WriteWarmupStartCalled()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var options = CreateOptions() with { Warmup = TimeSpan.FromSeconds(30) };
+
+        reporter.WriteWarmupStart(options);
+
+        Assert.Equal("Warm-up starting (30s)", writer.ToString().TrimEnd(), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Should_PrintWarmupCompleteLine_When_WriteWarmupCompleteCalled()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var summary = new WarmupPhaseSummary(10, 8, 1, 1);
+
+        reporter.WriteWarmupComplete(summary);
+
+        Assert.Equal("Warm-up complete  OK 8  Fail 1  Cancelled 1", writer.ToString().TrimEnd(), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Should_PrintWarmupInConfigurationSummary_When_WarmupSet()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var options = CreateOptions() with { Warmup = TimeSpan.FromSeconds(30) };
+
+        reporter.WriteSessionStart(options);
+
+        Assert.Contains("Warm-up: 30s (excluded from results)", writer.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_OmitWarmupFromConfigurationSummary_When_NotSet()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+
+        reporter.WriteSessionStart(CreateOptions());
+
+        Assert.DoesNotContain("Warm-up:", writer.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Should_PrintSkippedReportNote_When_WriteDryRunPlanWithReportPath()
     {
         var writer = new StringWriter(CultureInfo.InvariantCulture);

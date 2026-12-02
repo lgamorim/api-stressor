@@ -88,6 +88,18 @@ public static class StressTestOptionParser
             duration = durationSpan;
         }
 
+        TimeSpan? warmup = null;
+        if (values.WarmupSpecified)
+        {
+            if (!TryParseInterval(values.Warmup!, allowZero: false, out var warmupSpan)) // WarmupSpecified requires a non-null string.
+            {
+                errors.Add("Warm-up must be a valid duration (e.g. 30s, 500ms, 00:00:30).");
+                return (null, errors);
+            }
+
+            warmup = warmupSpan;
+        }
+
         var options = new StressTestOptions(
             uri,
             values.Payload!,
@@ -107,7 +119,8 @@ public static class StressTestOptionParser
             ReportFilePath = values.Report,
             Duration = duration,
             Progress = values.Progress,
-            DryRun = values.DryRun
+            DryRun = values.DryRun,
+            Warmup = warmup
         };
 
         var validationErrors = StressTestOptionsValidator.Validate(options);

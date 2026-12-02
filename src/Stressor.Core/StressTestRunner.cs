@@ -38,33 +38,64 @@ public sealed class StressTestRunner : IStressTestRunner
             return new SessionReport(options, [], false);
         }
 
-        return options.Load switch
+        WarmupPhaseSummary? warmupSummary = null;
+        if (options.HasWarmup)
         {
-            LoadMode.GentlePacing => await RunGentlePacingAsync(options, payloads, cancellationToken).ConfigureAwait(false),
-            LoadMode.FixedRate => await RunFixedRateAsync(options, payloads, cancellationToken).ConfigureAwait(false),
-            LoadMode.Batch => await RunBatchAsync(options, payloads, cancellationToken).ConfigureAwait(false),
-            _ => throw new ArgumentOutOfRangeException(nameof(options), options.Load, "Unsupported load mode.")
-        };
+            _reporter.WriteWarmupStart(options);
+            var (warmupOutcomes, warmupCancelled) = await RunLoadModePhaseAsync(
+                options,
+                payloads,
+                cancellationToken,
+                isWarmup: true).ConfigureAwait(false);
+            warmupSummary = WarmupPhaseSummary.FromOutcomes(warmupOutcomes);
+            _reporter.WriteWarmupComplete(warmupSummary);
+            if (warmupCancelled)
+            {
+                return new SessionReport(options, [], true, warmupSummary);
+            }
+        }
+
+        _reporter.WriteSessionStart(options);
+        var (measuredOutcomes, wasCancelled) = await RunLoadModePhaseAsync(
+            options,
+            payloads,
+            cancellationToken,
+            isWarmup: false).ConfigureAwait(false);
+        var report = new SessionReport(options, measuredOutcomes, wasCancelled, warmupSummary);
+        _reporter.WriteSessionComplete(report);
+        return report;
     }
 
-    private async Task<SessionReport> RunGentlePacingAsync(
+    private Task<(IReadOnlyList<RequestOutcome> Outcomes, bool WasCancelled)> RunLoadModePhaseAsync(
         StressTestOptions options,
         IReadOnlyList<string> payloads,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isWarmup) =>
+        options.Load switch
+        {
+            LoadMode.GentlePacing => RunGentlePacingAsync(options, payloads, cancellationToken, isWarmup),
+            LoadMode.FixedRate => RunFixedRateAsync(options, payloads, cancellationToken, isWarmup),
+            LoadMode.Batch => RunBatchAsync(options, payloads, cancellationToken, isWarmup),
+            _ => throw new ArgumentOutOfRangeException(nameof(options), options.Load, "Unsupported load mode.")
+        };
+
+    private async Task<(IReadOnlyList<RequestOutcome> Outcomes, bool WasCancelled)> RunGentlePacingAsync(
+        StressTestOptions options,
+        IReadOnlyList<string> payloads,
+        CancellationToken cancellationToken,
+        bool isWarmup)
     {
         var outcomes = new List<RequestOutcome>();
         var wasCancelled = false;
-        var sessionStart = _timeProvider.GetUtcNow();
-        var totalCycles = GetTotalCycles(options);
-        var sessionTotalRequests = GetSessionTotalRequests(options);
+        var phaseStart = _timeProvider.GetUtcNow();
+        var totalCycles = GetTotalCycles(options, isWarmup);
+        var sessionTotalRequests = GetSessionTotalRequests(options, isWarmup);
         var sessionRequestIndex = 0;
-
-        _reporter.WriteSessionStart(options);
 
         var elapsed = TimeSpan.Zero;
         TimeSpan? nextRequestStart = null;
 
-        for (var cycle = 1; ShouldStartCycle(cycle, sessionStart, options) && !cancellationToken.IsCancellationRequested; cycle++)
+        for (var cycle = 1; ShouldStartCycle(cycle, phaseStart, options, isWarmup) && !cancellationToken.IsCancellationRequested; cycle++)
         {
             var cycleOutcomes = new List<RequestOutcome>();
 
@@ -110,16 +141,19 @@ public sealed class StressTestRunner : IStressTestRunner
                 cycleOutcomes.Add(outcome);
                 outcomes.Add(outcome);
 
-                ReportVerboseRequestIfNeeded(
-                    options,
-                    cycle,
-                    totalCycles,
-                    request,
-                    payload,
-                    payloads.Count,
-                    sessionRequestIndex,
-                    sessionTotalRequests,
-                    outcome);
+                if (!isWarmup)
+                {
+                    ReportVerboseRequestIfNeeded(
+                        options,
+                        cycle,
+                        totalCycles,
+                        request,
+                        payload,
+                        payloads.Count,
+                        sessionRequestIndex,
+                        sessionTotalRequests,
+                        outcome);
+                }
 
                 if (outcome.IsCancelled)
                 {
@@ -128,10 +162,13 @@ public sealed class StressTestRunner : IStressTestRunner
                 }
             }
 
-            WriteCycleOrProgress(options, sessionStart, cycle, outcomes, cycleOutcomes, totalCycles, sessionTotalRequests);
+            if (!isWarmup)
+            {
+                WriteCycleOrProgress(options, phaseStart, cycle, outcomes, cycleOutcomes, totalCycles, sessionTotalRequests);
+            }
 
             if (!wasCancelled
-                && ShouldStartCycle(cycle + 1, sessionStart, options)
+                && ShouldStartCycle(cycle + 1, phaseStart, options, isWarmup)
                 && options.CycleInterval > TimeSpan.Zero)
             {
                 if (cancellationToken.IsCancellationRequested)
@@ -157,26 +194,23 @@ public sealed class StressTestRunner : IStressTestRunner
             wasCancelled = true;
         }
 
-        var report = new SessionReport(options, outcomes, wasCancelled);
-        _reporter.WriteSessionComplete(report);
-        return report;
+        return (outcomes, wasCancelled);
     }
 
-    private async Task<SessionReport> RunFixedRateAsync(
+    private async Task<(IReadOnlyList<RequestOutcome> Outcomes, bool WasCancelled)> RunFixedRateAsync(
         StressTestOptions options,
         IReadOnlyList<string> payloads,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isWarmup)
     {
         var outcomes = new List<RequestOutcome>();
         var wasCancelled = false;
         var elapsed = TimeSpan.Zero;
-        var sessionStart = _timeProvider.GetUtcNow();
-        var totalCycles = GetTotalCycles(options);
-        var sessionTotalRequests = GetSessionTotalRequests(options);
+        var phaseStart = _timeProvider.GetUtcNow();
+        var totalCycles = GetTotalCycles(options, isWarmup);
+        var sessionTotalRequests = GetSessionTotalRequests(options, isWarmup);
         var tasksByCycle = new List<List<Task<RequestOutcome>>>();
         var sessionRequestIndex = 0;
-
-        _reporter.WriteSessionStart(options);
 
         var k = 0;
         while (!cancellationToken.IsCancellationRequested)
@@ -186,12 +220,18 @@ public sealed class StressTestRunner : IStressTestRunner
 
             if (requestInCycle == 0)
             {
-                if (!options.IsDurationLimited && cycle > options.Cycles)
+                if (isWarmup)
+                {
+                    if (!ShouldStartCycle(cycle, phaseStart, options, isWarmup: true))
+                    {
+                        break;
+                    }
+                }
+                else if (!options.IsDurationLimited && cycle > options.Cycles)
                 {
                     break;
                 }
-
-                if (options.IsDurationLimited && !ShouldStartCycle(cycle, sessionStart, options))
+                else if (options.IsDurationLimited && !ShouldStartCycle(cycle, phaseStart, options, isWarmup: false))
                 {
                     break;
                 }
@@ -230,6 +270,7 @@ public sealed class StressTestRunner : IStressTestRunner
                 sessionRequestIndex,
                 sessionTotalRequests,
                 totalCycles,
+                isWarmup,
                 cancellationToken);
 
             tasksByCycle[cycleIndex].Add(task);
@@ -257,7 +298,10 @@ public sealed class StressTestRunner : IStressTestRunner
                 wasCancelled = true;
             }
 
-            WriteCycleOrProgress(options, sessionStart, cycle, outcomes, cycleOutcomes, totalCycles, sessionTotalRequests);
+            if (!isWarmup)
+            {
+                WriteCycleOrProgress(options, phaseStart, cycle, outcomes, cycleOutcomes, totalCycles, sessionTotalRequests);
+            }
         }
 
         if (cancellationToken.IsCancellationRequested)
@@ -265,29 +309,26 @@ public sealed class StressTestRunner : IStressTestRunner
             wasCancelled = true;
         }
 
-        var report = new SessionReport(options, outcomes, wasCancelled);
-        _reporter.WriteSessionComplete(report);
-        return report;
+        return (outcomes, wasCancelled);
     }
 
-    private async Task<SessionReport> RunBatchAsync(
+    private async Task<(IReadOnlyList<RequestOutcome> Outcomes, bool WasCancelled)> RunBatchAsync(
         StressTestOptions options,
         IReadOnlyList<string> payloads,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isWarmup)
     {
         var outcomes = new List<RequestOutcome>();
         var wasCancelled = false;
-        var sessionStart = _timeProvider.GetUtcNow();
-        var totalCycles = GetTotalCycles(options);
-        var sessionTotalRequests = GetSessionTotalRequests(options);
+        var phaseStart = _timeProvider.GetUtcNow();
+        var totalCycles = GetTotalCycles(options, isWarmup);
+        var sessionTotalRequests = GetSessionTotalRequests(options, isWarmup);
         var sessionRequestIndex = 0;
-
-        _reporter.WriteSessionStart(options);
 
         var elapsed = TimeSpan.Zero;
         TimeSpan? nextWaveStart = null;
 
-        for (var cycle = 1; ShouldStartCycle(cycle, sessionStart, options) && !cancellationToken.IsCancellationRequested; cycle++)
+        for (var cycle = 1; ShouldStartCycle(cycle, phaseStart, options, isWarmup) && !cancellationToken.IsCancellationRequested; cycle++)
         {
             var cycleOutcomes = new List<RequestOutcome>();
 
@@ -328,6 +369,7 @@ public sealed class StressTestRunner : IStressTestRunner
                         sessionRequestIndex,
                         sessionTotalRequests,
                         totalCycles,
+                        isWarmup,
                         cancellationToken);
                 }
 
@@ -351,10 +393,13 @@ public sealed class StressTestRunner : IStressTestRunner
                 }
             }
 
-            WriteCycleOrProgress(options, sessionStart, cycle, outcomes, cycleOutcomes, totalCycles, sessionTotalRequests);
+            if (!isWarmup)
+            {
+                WriteCycleOrProgress(options, phaseStart, cycle, outcomes, cycleOutcomes, totalCycles, sessionTotalRequests);
+            }
 
             if (!wasCancelled
-                && ShouldStartCycle(cycle + 1, sessionStart, options)
+                && ShouldStartCycle(cycle + 1, phaseStart, options, isWarmup)
                 && options.CycleInterval > TimeSpan.Zero)
             {
                 if (cancellationToken.IsCancellationRequested)
@@ -380,9 +425,7 @@ public sealed class StressTestRunner : IStressTestRunner
             wasCancelled = true;
         }
 
-        var report = new SessionReport(options, outcomes, wasCancelled);
-        _reporter.WriteSessionComplete(report);
-        return report;
+        return (outcomes, wasCancelled);
     }
 
     private void WriteCycleOrProgress(
@@ -441,16 +484,23 @@ public sealed class StressTestRunner : IStressTestRunner
             null);
     }
 
-    private bool ShouldStartCycle(int cycle, DateTimeOffset sessionStart, StressTestOptions options) =>
-        options.IsDurationLimited
-            ? _timeProvider.GetUtcNow() - sessionStart < options.Duration
+    private bool ShouldStartCycle(int cycle, DateTimeOffset phaseStart, StressTestOptions options, bool isWarmup)
+    {
+        if (isWarmup)
+        {
+            return _timeProvider.GetUtcNow() - phaseStart < options.Warmup;
+        }
+
+        return options.IsDurationLimited
+            ? _timeProvider.GetUtcNow() - phaseStart < options.Duration
             : cycle <= options.Cycles;
+    }
 
-    private static int? GetTotalCycles(StressTestOptions options) =>
-        options.IsDurationLimited ? null : options.Cycles;
+    private static int? GetTotalCycles(StressTestOptions options, bool isWarmup) =>
+        isWarmup || options.IsDurationLimited ? null : options.Cycles;
 
-    private static int? GetSessionTotalRequests(StressTestOptions options) =>
-        options.IsDurationLimited ? null : options.RequestsPerInterval * options.Cycles;
+    private static int? GetSessionTotalRequests(StressTestOptions options, bool isWarmup) =>
+        isWarmup || options.IsDurationLimited ? null : options.RequestsPerInterval * options.Cycles;
 
     private async Task<RequestOutcome> SendAndReportAsync(
         StressTestOptions options,
@@ -461,6 +511,7 @@ public sealed class StressTestRunner : IStressTestRunner
         int sessionRequestIndex,
         int? sessionTotalRequests,
         int? totalCycles,
+        bool isWarmup,
         CancellationToken cancellationToken)
     {
         var payloadIndex = (request - 1) % payloads.Count + 1;
@@ -477,16 +528,19 @@ public sealed class StressTestRunner : IStressTestRunner
             PayloadCount = payloads.Count
         };
 
-        ReportVerboseRequestIfNeeded(
-            options,
-            cycle,
-            totalCycles,
-            request,
-            payload,
-            payloads.Count,
-            sessionRequestIndex,
-            sessionTotalRequests,
-            outcome);
+        if (!isWarmup)
+        {
+            ReportVerboseRequestIfNeeded(
+                options,
+                cycle,
+                totalCycles,
+                request,
+                payload,
+                payloads.Count,
+                sessionRequestIndex,
+                sessionTotalRequests,
+                outcome);
+        }
 
         return outcome;
     }

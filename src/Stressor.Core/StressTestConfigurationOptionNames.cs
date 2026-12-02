@@ -59,4 +59,7 @@ public static class StressTestConfigurationOptionNames
 
     /// <summary>Dry-run option name.</summary>
     public const string DryRun = "dryRun";
+
+    /// <summary>Warm-up option name.</summary>
+    public const string Warmup = "warmup";
 }

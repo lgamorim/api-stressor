@@ -26,6 +26,9 @@ public sealed record SessionReportDocument
 
     /// <summary>Per-request outcomes in session order.</summary>
     public required IReadOnlyList<SessionReportOutcomeDocument> Outcomes { get; init; }
+
+    /// <summary>Warm-up phase summary, when a warm-up was configured and executed.</summary>
+    public SessionReportWarmupSummaryDocument? Warmup { get; init; }
 }
 
 /// <summary>Redacted session configuration in a JSON report.</summary>
@@ -45,6 +48,9 @@ public sealed record SessionReportConfigurationDocument
 
     /// <summary>Session duration in milliseconds, when duration-limited.</summary>
     public double? DurationMs { get; init; }
+
+    /// <summary>Warm-up duration in milliseconds, when configured.</summary>
+    public double? WarmupMs { get; init; }
 
     /// <summary>Interval between request starts in milliseconds.</summary>
     public required double IntervalMs { get; init; }
@@ -75,6 +81,22 @@ public sealed record SessionReportConfigurationDocument
 
     /// <summary>Expected HTTP status codes, when configured.</summary>
     public IReadOnlyList<int> ExpectedStatusCodes { get; init; } = [];
+}
+
+/// <summary>Aggregated warm-up phase metrics in a JSON report.</summary>
+public sealed record SessionReportWarmupSummaryDocument
+{
+    /// <summary>Total requests attempted during warm-up.</summary>
+    public required int TotalRequests { get; init; }
+
+    /// <summary>Successful warm-up requests.</summary>
+    public required int Succeeded { get; init; }
+
+    /// <summary>Failed warm-up requests.</summary>
+    public required int Failed { get; init; }
+
+    /// <summary>Cancelled warm-up requests.</summary>
+    public required int Cancelled { get; init; }
 }
 
 /// <summary>Aggregated session metrics in a JSON report.</summary>

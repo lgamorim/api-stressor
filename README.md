@@ -57,6 +57,7 @@ dotnet run --project src/Stressor.App -- `
   [--timeout <duration>] `
   [--cycles <count>] `
   [--duration <duration>] `
+  [--warmup <duration>] `
   [--cycle-interval <duration>] `
   [--progress] `
   [--dry-run] `
@@ -107,6 +108,7 @@ When running the built executable:
 | `--timeout` | `-t` | No | Per-request timeout (default: `100s`; same formats as `--interval`) |
 | `--cycles` | `-c` | No | Number of cycles to run (default: `1`; mutually exclusive with `--duration`) |
 | `--duration` | | No | Wall-clock session duration (alternative to `--cycles`; same formats as `--interval`) |
+| `--warmup` | | No | Warm-up phase duration before the measured session (same formats as `--interval`; results excluded from exit code and JSON outcomes) |
 | `--cycle-interval` | | No | Minimum wait after a cycle completes before the next cycle starts (default: `0s`; same formats as `--interval`) |
 | `--progress` | | No | Print session-wide progress lines instead of per-cycle summaries (ignored when `--verbose` is active) |
 | `--dry-run` | | No | Validate URL, payload, and options; print the resolved plan without sending requests |
@@ -148,6 +150,8 @@ Example `scenario.json`:
 ```
 
 For a soak test, use `"duration": "5m"` instead of `"cycles"` (the two are mutually exclusive).
+
+Optional `"warmup": "30s"` runs a warm-up phase before the measured session using the same load, rate, and headers. Warm-up totals appear in the console and JSON report but do not affect exit code or measured-session statistics.
 
 Run with:
 
@@ -244,6 +248,8 @@ requests × cycles
 Use `--duration` instead of `--cycles` to run repeated cycles until a wall-clock time budget elapses (for example `--duration 5m`). `--duration` and `--cycles` cannot be used together.
 
 In duration mode, the session stops starting new cycles once the wall-clock budget elapses. A cycle that has already started completes fully even if the duration expires mid-cycle — the tool does not cut off requests in the middle of a cycle.
+
+Use `--warmup` (or `"warmup"` in a config file) to send traffic for a separate duration before the measured session begins. Warm-up uses the same load mode, rate, headers, and timeouts as the measured session, and stops at a cycle boundary once its time budget elapses. Warm-up totals are printed separately and appear in the JSON report; they do not affect exit code, latency stats, or measured-session outcomes. `--dry-run` validates warm-up settings but sends no warm-up traffic. Cancelling during warm-up ends the run with exit code `2` and does not start the measured session.
 
 ### `gentle-pacing` (default)
 

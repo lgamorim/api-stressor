@@ -1578,6 +1578,175 @@ public class StressTestRunnerTests
     }
 
     [Fact]
+    public async Task Should_RunWarmupBeforeMeasured_When_WarmupConfigured()
+    {
+        ConfigureSuccessfulRequest();
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var options = CreateOptions(requests: 1, cycles: 2, intervalMs: 1, cycleIntervalMs: 1000)
+            with
+        { Warmup = TimeSpan.FromSeconds(3) };
+
+        var report = await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.Equal(2, report.TotalRequests);
+        Assert.NotNull(report.WarmupSummary);
+        Assert.Equal(3, report.WarmupSummary.TotalRequests);
+        await _httpClient.Received(5).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_NotSendWarmupTraffic_When_DryRunEnabled()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(["{\"ok\":true}"]);
+        var runner = CreateRunner();
+        var options = CreateOptions(dryRun: true) with { Warmup = TimeSpan.FromSeconds(30) };
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        await _httpClient.DidNotReceive().SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
+        _reporter.DidNotReceive().WriteWarmupStart(Arg.Any<StressTestOptions>());
+        _reporter.Received(1).WriteDryRunPlan(
+            Arg.Is<StressTestOptions>(o => o.Warmup == TimeSpan.FromSeconds(30)),
+            1);
+    }
+
+    [Fact]
+    public async Task Should_NotWriteProgressDuringWarmup_When_ProgressEnabled()
+    {
+        ConfigureSuccessfulRequest();
+        var sessionStarted = false;
+        var progressBeforeSessionStart = false;
+        _reporter.When(r => r.WriteSessionStart(Arg.Any<StressTestOptions>()))
+            .Do(_ => sessionStarted = true);
+        _reporter.When(r => r.WriteProgress(Arg.Any<SessionProgressSnapshot>()))
+            .Do(_ =>
+            {
+                if (!sessionStarted)
+                {
+                    progressBeforeSessionStart = true;
+                }
+            });
+
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var options = CreateOptions(requests: 1, cycles: 1, intervalMs: 1000, cycleIntervalMs: 1000, progress: true)
+            with
+        { Warmup = TimeSpan.FromSeconds(2) };
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.False(progressBeforeSessionStart);
+        _reporter.Received().WriteWarmupStart(Arg.Any<StressTestOptions>());
+        _reporter.Received().WriteSessionStart(Arg.Any<StressTestOptions>());
+    }
+
+    [Fact]
+    public async Task Should_ReturnCancelledWithoutMeasured_When_CancelledDuringWarmup()
+    {
+        ConfigureSuccessfulRequest();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var runner = CreateRunner();
+        var options = CreateOptions(cycles: 2) with { Warmup = TimeSpan.FromSeconds(30) };
+
+        var report = await runner.RunAsync(options, cts.Token);
+
+        Assert.True(report.WasCancelled);
+        Assert.Empty(report.Outcomes);
+        _reporter.DidNotReceive().WriteSessionStart(Arg.Any<StressTestOptions>());
+    }
+
+    [Fact]
+    public async Task Should_StopWarmupAfterCycleBoundary_When_WarmupDurationElapsed()
+    {
+        ConfigureSuccessfulRequest();
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 2000)
+            with
+        { Warmup = TimeSpan.FromSeconds(3) };
+
+        var report = await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.Equal(2, report.WarmupSummary!.TotalRequests);
+        Assert.Equal(1, report.TotalRequests);
+    }
+
+    [Fact]
+    public async Task Should_WorkInWarmup_When_FixedRate()
+    {
+        ConfigureSuccessfulRequest();
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var options = CreateOptions(requests: 1, cycles: 1, intervalMs: 1000, load: LoadMode.FixedRate, cycleIntervalMs: 1000)
+            with
+        { Warmup = TimeSpan.FromSeconds(3) };
+
+        var report = await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.Equal(3, report.WarmupSummary!.TotalRequests);
+        Assert.Equal(1, report.TotalRequests);
+    }
+
+    [Fact]
+    public async Task Should_WorkInWarmup_When_Batch()
+    {
+        ConfigureSuccessfulRequest();
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var options = CreateOptions(requests: 2, cycles: 1, intervalMs: 0, load: LoadMode.Batch, batch: 2, cycleIntervalMs: 1000)
+            with
+        { Warmup = TimeSpan.FromSeconds(3) };
+
+        var report = await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.Equal(6, report.WarmupSummary!.TotalRequests);
+        Assert.Equal(2, report.TotalRequests);
+    }
+
+    [Fact]
+    public async Task Should_NotWriteCycleSummaryDuringWarmup_When_WarmupConfigured()
+    {
+        ConfigureSuccessfulRequest();
+        var runner = CreateRunner();
+        var options = CreateOptions(cycles: 1) with { Warmup = TimeSpan.FromSeconds(1) };
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        _reporter.Received(1).WriteWarmupStart(Arg.Any<StressTestOptions>());
+        _reporter.Received(1).WriteWarmupComplete(Arg.Any<WarmupPhaseSummary>());
+    }
+
+    [Fact]
+    public async Task Should_WorkWithDurationSession_When_WarmupConfigured()
+    {
+        ConfigureSuccessfulRequest();
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 1000, duration: TimeSpan.FromSeconds(2))
+            with
+        { Warmup = TimeSpan.FromSeconds(2) };
+
+        var report = await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.NotNull(report.WarmupSummary);
+        Assert.Equal(2, report.TotalRequests);
+    }
+
+    [Fact]
     public async Task Should_WriteDryRunPlanAndSkipHttp_When_DryRunEnabled()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
