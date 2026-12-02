@@ -74,7 +74,7 @@ dotnet build src/Stressor.App
 
 Pass `--help` (or `-h`) to print usage information. This includes all command-line options, examples, supported HTTP methods, interval formats, authentication notes, and exit codes. No other arguments are required.
 
-Pass `--version` to print the application version.
+Pass `--version` to print the application version. Local and CI builds include the Git commit hash after a `+` (for example `1.0.0-beta+abc123…`); release zip binaries print the version alone (for example `1.0.0-beta`).
 
 ```powershell
 dotnet run --project src/Stressor.App -- --help
