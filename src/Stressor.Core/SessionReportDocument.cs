@@ -116,6 +116,22 @@ public sealed record SessionReportSummaryDocument
 
     /// <summary>Latency statistics in milliseconds, or null when none succeeded.</summary>
     public SessionReportLatencyDocument? LatencyMs { get; init; }
+
+    /// <summary>Session throughput, when the measured phase ran.</summary>
+    public SessionReportThroughputDocument? Throughput { get; init; }
+}
+
+/// <summary>Throughput metrics for a measured session.</summary>
+public sealed record SessionReportThroughputDocument
+{
+    /// <summary>Completed requests per second, or null when elapsed time is zero.</summary>
+    public double? RequestsPerSecond { get; init; }
+
+    /// <summary>Completed waves per second in batch mode, or null outside batch or when elapsed time is zero.</summary>
+    public double? WavesPerSecond { get; init; }
+
+    /// <summary>Wall-clock duration of the measured session in milliseconds.</summary>
+    public required double ElapsedMs { get; init; }
 }
 
 /// <summary>Latency percentiles in milliseconds.</summary>

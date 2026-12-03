@@ -776,7 +776,10 @@ public class StressTestRunnerTests
         _reporter.Received(2).WriteCycleSummary(
             Arg.Any<int>(),
             2,
-            Arg.Any<IReadOnlyList<RequestOutcome>>());
+            Arg.Any<IReadOnlyList<RequestOutcome>>(),
+            Arg.Any<TimeSpan>(),
+            LoadMode.FixedRate,
+            Arg.Any<int>());
     }
 
     [Fact]
@@ -790,7 +793,10 @@ public class StressTestRunnerTests
         _reporter.Received(2).WriteCycleSummary(
             Arg.Any<int>(),
             2,
-            Arg.Any<IReadOnlyList<RequestOutcome>>());
+            Arg.Any<IReadOnlyList<RequestOutcome>>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<LoadMode>(),
+            Arg.Any<int>());
     }
 
     [Fact]
@@ -1103,7 +1109,10 @@ public class StressTestRunnerTests
         _reporter.Received(2).WriteCycleSummary(
             Arg.Any<int>(),
             2,
-            Arg.Any<IReadOnlyList<RequestOutcome>>());
+            Arg.Any<IReadOnlyList<RequestOutcome>>(),
+            Arg.Any<TimeSpan>(),
+            LoadMode.Batch,
+            Arg.Any<int>());
     }
 
     [Fact]
@@ -1527,7 +1536,10 @@ public class StressTestRunnerTests
         _reporter.DidNotReceive().WriteCycleSummary(
             Arg.Any<int>(),
             Arg.Any<int?>(),
-            Arg.Any<IReadOnlyList<RequestOutcome>>());
+            Arg.Any<IReadOnlyList<RequestOutcome>>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<LoadMode>(),
+            Arg.Any<int>());
         _reporter.Received(2).WriteProgress(Arg.Any<SessionProgressSnapshot>());
     }
 
@@ -1543,7 +1555,10 @@ public class StressTestRunnerTests
         _reporter.Received(2).WriteCycleSummary(
             Arg.Any<int>(),
             2,
-            Arg.Any<IReadOnlyList<RequestOutcome>>());
+            Arg.Any<IReadOnlyList<RequestOutcome>>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<LoadMode>(),
+            Arg.Any<int>());
     }
 
     [Fact]
@@ -1573,7 +1588,10 @@ public class StressTestRunnerTests
         _reporter.DidNotReceive().WriteCycleSummary(
             Arg.Any<int>(),
             Arg.Any<int?>(),
-            Arg.Any<IReadOnlyList<RequestOutcome>>());
+            Arg.Any<IReadOnlyList<RequestOutcome>>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<LoadMode>(),
+            Arg.Any<int>());
         _reporter.Received(2).WriteProgress(Arg.Any<SessionProgressSnapshot>());
     }
 
@@ -1803,6 +1821,139 @@ public class StressTestRunnerTests
 
         await Assert.ThrowsAsync<FileNotFoundException>(
             () => runner.RunAsync(CreateOptions(dryRun: true), TestCancellation.Token));
+    }
+
+    [Fact]
+    public async Task Should_NotSetMeasuredElapsed_When_DryRunEnabled()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(["{}"]);
+        var runner = CreateRunner();
+
+        var report = await runner.RunAsync(CreateOptions(dryRun: true), TestCancellation.Token);
+
+        Assert.Null(report.MeasuredElapsed);
+        Assert.Null(report.RequestsPerSecond);
+    }
+
+    [Fact]
+    public async Task Should_ExcludeWarmupFromMeasuredElapsed_When_WarmupConfigured()
+    {
+        ConfigureSuccessfulRequest();
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var options = CreateOptions(requests: 2, cycles: 1, intervalMs: 1000)
+            with
+        { Warmup = TimeSpan.FromSeconds(5) };
+
+        var report = await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.Equal(TimeSpan.FromSeconds(1), report.MeasuredElapsed);
+    }
+
+    [Fact]
+    public async Task Should_IncludeCycleGapInMeasuredElapsed_When_CycleIntervalSet()
+    {
+        ConfigureSuccessfulRequest();
+        var runner = CreateRunner();
+        var options = CreateOptions(requests: 1, cycles: 2, intervalMs: 1, cycleIntervalMs: 5000);
+
+        var report = await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.Equal(TimeSpan.FromSeconds(5), report.MeasuredElapsed);
+    }
+
+    [Fact]
+    public async Task Should_PassCycleElapsedExcludingGap_When_CycleIntervalSet()
+    {
+        ConfigureSuccessfulRequest();
+        TimeSpan? firstCycleElapsed = null;
+        _reporter
+            .When(r => r.WriteCycleSummary(
+                Arg.Is<int>(c => c == 1),
+                Arg.Any<int?>(),
+                Arg.Any<IReadOnlyList<RequestOutcome>>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<LoadMode>(),
+                Arg.Any<int>()))
+            .Do(callInfo => firstCycleElapsed = callInfo.ArgAt<TimeSpan>(3));
+
+        var runner = CreateRunner();
+        var options = CreateOptions(requests: 1, cycles: 2, intervalMs: 1, cycleIntervalMs: 5000);
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.NotNull(firstCycleElapsed);
+        Assert.True(firstCycleElapsed < TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Should_NotThrowAndShouldCloseCycleWallEnd_When_FixedRate_CancelledPartialCycleBeforeLastRequest()
+    {
+        ConfigureSuccessfulRequest();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
+        var cancellingTimeProvider = new CancellingAfterNthDelayTimeProvider(cts, cancelAfterDelayCount: 3);
+        TimeSpan? partialCycleElapsed = null;
+        _reporter
+            .When(r => r.WriteCycleSummary(
+                Arg.Is<int>(c => c == 2),
+                Arg.Any<int?>(),
+                Arg.Any<IReadOnlyList<RequestOutcome>>(),
+                Arg.Any<TimeSpan>(),
+                LoadMode.FixedRate,
+                Arg.Any<int>()))
+            .Do(callInfo => partialCycleElapsed = callInfo.ArgAt<TimeSpan>(3));
+
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var options = CreateOptions(requests: 2, cycles: 2, intervalMs: 1000, cycleIntervalMs: 5000, load: LoadMode.FixedRate);
+
+        var report = await runner.RunAsync(options, cts.Token);
+
+        Assert.True(report.WasCancelled);
+        Assert.NotNull(partialCycleElapsed);
+        Assert.True(partialCycleElapsed >= TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task Should_PassFixedRateCycleElapsed_When_PacedThroughWhenAll()
+    {
+        ConfigureSuccessfulRequest();
+        TimeSpan? firstCycleElapsed = null;
+        _reporter
+            .When(r => r.WriteCycleSummary(
+                Arg.Is<int>(c => c == 1),
+                Arg.Any<int?>(),
+                Arg.Any<IReadOnlyList<RequestOutcome>>(),
+                Arg.Any<TimeSpan>(),
+                LoadMode.FixedRate,
+                Arg.Any<int>()))
+            .Do(callInfo => firstCycleElapsed = callInfo.ArgAt<TimeSpan>(3));
+
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var options = CreateOptions(requests: 2, cycles: 2, intervalMs: 1000, cycleIntervalMs: 5000, load: LoadMode.FixedRate);
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        Assert.Equal(TimeSpan.FromSeconds(1), firstCycleElapsed);
+    }
+
+    [Fact]
+    public async Task Should_ReportSessionThroughput_When_CancelledMidRun()
+    {
+        ConfigureSuccessfulRequest();
+        using var cts = new CancellationTokenSource();
+        var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
+        cts.Cancel();
+
+        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var options = CreateOptions(requests: 10, cycles: 5, intervalMs: 1000);
+
+        var report = await runner.RunAsync(options, cts.Token);
+
+        Assert.True(report.WasCancelled);
+        Assert.NotNull(report.MeasuredElapsed);
+        Assert.NotNull(report.RequestsPerSecond);
     }
 
     private static StressTestOptions CreateOptions(int requests = 1, int cycles = 1, int intervalMs = 1000, VerboseMode verbose = VerboseMode.Off, LoadMode load = LoadMode.GentlePacing, int batch = 1, int cycleIntervalMs = 0, TimeSpan? duration = null, bool progress = false, bool dryRun = false) =>

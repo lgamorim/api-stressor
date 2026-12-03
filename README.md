@@ -223,7 +223,7 @@ Write a machine-readable session report with `--report` or `report` in the scena
 --report ./results/session-report.json
 ```
 
-The report includes session metadata, redacted configuration (no auth or header values), summary counts, latency percentiles, and per-request outcomes. It is written after every run, including partial or cancelled sessions. Use it in CI to assert on `exitCode`, failure counts, or latency thresholds.
+The report includes session metadata, redacted configuration (no auth or header values), summary counts, latency percentiles, measured-session throughput (`requestsPerSecond`, optional `wavesPerSecond` in batch mode, and `elapsedMs`), and per-request outcomes. It is written after every run, including partial or cancelled sessions. Use it in CI to assert on `exitCode`, failure counts, or latency thresholds.
 
 ### Interval formats
 
@@ -431,17 +431,19 @@ Stress test starting
   Cycle gap: 30s
   Cycles:   5 (50 total requests)
 
-Cycle 1/5  OK 10  Fail 0  Avg 45ms
+Cycle 1/5  OK 10  Fail 0  Avg 45ms  2.0 req/s
 ...
 Session complete
   Succeeded: 598
   Failed:    2
   Latency:   min 32ms  avg 47ms  max 210ms  p50 45ms  p95 180ms  p99 205ms
+  Throughput: 1.7 req/s
 ```
 
 - **OK** — requests that matched the expected HTTP status (default: any 2xx)
 - **Fail** — requests that returned an error status or could not complete
 - **Avg** — average response time for successful requests in that cycle
+- **req/s** / **waves/s** — completed requests (or batch waves) per second for that cycle, the session so far (`--progress`), or the full measured session (final summary and JSON report). Warm-up traffic and warm-up time are excluded; cancelled requests are excluded from the rate but count as failures. Shows `N/A` when elapsed time is zero.
 - **Auth: configured** — shown when `--auth` was provided (the token itself is not printed)
 
 ### Progress output
@@ -449,14 +451,14 @@ Session complete
 Use `--progress` on long cycle-limited or duration-limited runs to print session-wide status after each cycle instead of per-cycle summaries:
 
 ```
-[10/600]  OK 10  Fail 0
-[20/600]  OK 20  Fail 0
+[10/600]  OK 10  Fail 0  5.0 req/s
+[20/600]  OK 20  Fail 0  4.0 req/s
 ```
 
 For duration-limited soaks:
 
 ```
-[1m00s/5m00s]  cycle 6  OK 60  Fail 0
+[1m00s/5m00s]  cycle 6  OK 60  Fail 0  1.0 req/s
 ```
 
 `--progress` is ignored when `--verbose` is active (verbose per-request output would interleave with progress lines).

@@ -118,7 +118,13 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
     }
 
     /// <inheritdoc />
-    public void WriteCycleSummary(int cycleNumber, int? totalCycles, IReadOnlyList<RequestOutcome> cycleOutcomes)
+    public void WriteCycleSummary(
+        int cycleNumber,
+        int? totalCycles,
+        IReadOnlyList<RequestOutcome> cycleOutcomes,
+        TimeSpan cycleElapsed,
+        LoadMode loadMode,
+        int batchSize)
     {
         var succeeded = cycleOutcomes.Count(o => o.IsSuccess);
         var failed = cycleOutcomes.Count(o => !o.IsSuccess && !o.IsCancelled);
@@ -131,8 +137,19 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
             ? $"Cycle {cycleNumber.ToString(CultureInfo.InvariantCulture)}"
             : $"Cycle {cycleNumber.ToString(CultureInfo.InvariantCulture)}/{totalCycles.Value.ToString(CultureInfo.InvariantCulture)}";
 
-        _output.WriteLine(
-            $"{cycleLabel}  OK {succeeded.ToString(CultureInfo.InvariantCulture)}  Fail {failed.ToString(CultureInfo.InvariantCulture)}  Avg {averageMs.ToString("F0", CultureInfo.InvariantCulture)}ms");
+        var completedRequests = ThroughputCalculator.CountCompletedRequests(cycleOutcomes);
+        var requestsPerSecond = ThroughputCalculator.ComputeRequestsPerSecond(completedRequests, cycleElapsed);
+        var line =
+            $"{cycleLabel}  OK {succeeded.ToString(CultureInfo.InvariantCulture)}  Fail {failed.ToString(CultureInfo.InvariantCulture)}  Avg {averageMs.ToString("F0", CultureInfo.InvariantCulture)}ms  {ThroughputFormatter.FormatRequestsPerSecond(requestsPerSecond)}";
+
+        if (loadMode == LoadMode.Batch)
+        {
+            var completedWaves = ThroughputCalculator.CountCompletedWavesInCycle(completedRequests, batchSize);
+            var wavesPerSecond = ThroughputCalculator.ComputeWavesPerSecond(completedWaves, cycleElapsed);
+            line += $"  {ThroughputFormatter.FormatWavesPerSecond(wavesPerSecond)}";
+        }
+
+        _output.WriteLine(line);
     }
 
     /// <inheritdoc />
@@ -217,6 +234,12 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
         else
         {
             _output.WriteLine("  Latency:   N/A");
+        }
+
+        _output.WriteLine($"  Throughput: {ThroughputFormatter.FormatRequestsPerSecond(report.RequestsPerSecond)}");
+        if (report.Options.Load == LoadMode.Batch)
+        {
+            _output.WriteLine($"              {ThroughputFormatter.FormatWavesPerSecond(report.WavesPerSecond)}");
         }
 
         if (!string.IsNullOrWhiteSpace(report.Options.ReportFilePath))

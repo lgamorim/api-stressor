@@ -43,7 +43,8 @@ public static class SessionReportMapper
                 Succeeded = report.SucceededCount,
                 Failed = report.FailedCount,
                 Cancelled = report.CancelledCount,
-                LatencyMs = MapLatency(report)
+                LatencyMs = MapLatency(report),
+                Throughput = MapThroughput(report)
             },
             Outcomes = MapOutcomes(report.Outcomes),
             Warmup = MapWarmupSummary(report.WarmupSummary)
@@ -60,6 +61,21 @@ public static class SessionReportMapper
                 Failed = summary.Failed,
                 Cancelled = summary.Cancelled
             };
+
+    private static SessionReportThroughputDocument? MapThroughput(SessionReport report)
+    {
+        if (report.MeasuredElapsed is not { } elapsed)
+        {
+            return null;
+        }
+
+        return new SessionReportThroughputDocument
+        {
+            RequestsPerSecond = report.RequestsPerSecond,
+            WavesPerSecond = report.WavesPerSecond,
+            ElapsedMs = ToMilliseconds(elapsed)
+        };
+    }
 
     private static SessionReportLatencyDocument? MapLatency(SessionReport report)
     {

@@ -15,8 +15,14 @@ public interface IConsoleSessionReporter
     /// <summary>Writes the resolved session plan without sending requests.</summary>
     void WriteDryRunPlan(StressTestOptions options, int payloadCount);
 
-    /// <summary>Writes per-cycle success, failure, and latency summary.</summary>
-    void WriteCycleSummary(int cycleNumber, int? totalCycles, IReadOnlyList<RequestOutcome> cycleOutcomes);
+    /// <summary>Writes per-cycle success, failure, latency, and throughput summary.</summary>
+    void WriteCycleSummary(
+        int cycleNumber,
+        int? totalCycles,
+        IReadOnlyList<RequestOutcome> cycleOutcomes,
+        TimeSpan cycleElapsed,
+        LoadMode loadMode,
+        int batchSize);
 
     /// <summary>Writes session-wide progress at a cycle boundary.</summary>
     void WriteProgress(SessionProgressSnapshot snapshot);

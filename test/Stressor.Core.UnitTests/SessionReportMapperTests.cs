@@ -25,6 +25,26 @@ public class SessionReportMapperTests
     }
 
     [Fact]
+    public void Should_MapThroughputBlock_When_MeasuredElapsedProvided()
+    {
+        var options = CreateOptions();
+        var outcomes = new List<RequestOutcome>
+        {
+            new(1, 1, true, false, 200, TimeSpan.FromMilliseconds(40), null),
+            new(1, 2, true, false, 200, TimeSpan.FromMilliseconds(40), null)
+        };
+        var report = new SessionReport(options, outcomes, false, measuredElapsed: TimeSpan.FromSeconds(4));
+
+        var document = SessionReportMapper.ToDocument(report, 0, "1.0.0-beta", CompletedAt);
+
+        Assert.NotNull(document.Summary.Throughput);
+        Assert.Equal(0.5, document.Summary.Throughput.RequestsPerSecond);
+        Assert.Null(document.Summary.Throughput.WavesPerSecond);
+        Assert.Equal(4000, document.Summary.Throughput.ElapsedMs);
+        Assert.Equal(1, document.SchemaVersion);
+    }
+
+    [Fact]
     public void Should_MapLatencyStats_When_SuccessfulRequestsExist()
     {
         var options = CreateOptions();

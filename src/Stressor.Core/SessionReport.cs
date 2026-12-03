@@ -8,12 +8,14 @@ public sealed class SessionReport
         StressTestOptions options,
         IReadOnlyList<RequestOutcome> outcomes,
         bool wasCancelled,
-        WarmupPhaseSummary? warmupSummary = null)
+        WarmupPhaseSummary? warmupSummary = null,
+        TimeSpan? measuredElapsed = null)
     {
         Options = options;
         Outcomes = outcomes;
         WasCancelled = wasCancelled;
         WarmupSummary = warmupSummary;
+        MeasuredElapsed = measuredElapsed;
     }
 
     /// <summary>Options used for the session.</summary>
@@ -27,6 +29,23 @@ public sealed class SessionReport
 
     /// <summary>Aggregated warm-up phase results, when a warm-up was configured.</summary>
     public WarmupPhaseSummary? WarmupSummary { get; }
+
+    /// <summary>Wall-clock duration of the measured session, excluding warm-up.</summary>
+    public TimeSpan? MeasuredElapsed { get; }
+
+    /// <summary>Completed requests per second over the measured session, or null when elapsed time is zero or unknown.</summary>
+    public double? RequestsPerSecond => MeasuredElapsed is { } elapsed
+        ? ThroughputCalculator.ComputeRequestsPerSecond(CompletedRequestCount, elapsed)
+        : null;
+
+    /// <summary>Completed waves per second in batch mode, or null outside batch or when elapsed time is zero or unknown.</summary>
+    public double? WavesPerSecond => Options.Load == LoadMode.Batch && MeasuredElapsed is { } elapsed
+        ? ThroughputCalculator.ComputeWavesPerSecond(
+            ThroughputCalculator.CountSessionCompletedWaves(Outcomes, Options.Batch),
+            elapsed)
+        : null;
+
+    private int CompletedRequestCount => ThroughputCalculator.CountCompletedRequests(Outcomes);
 
     /// <summary>Total number of requests attempted.</summary>
     public int TotalRequests => Outcomes.Count;

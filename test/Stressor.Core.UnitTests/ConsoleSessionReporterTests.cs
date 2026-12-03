@@ -300,9 +300,9 @@ public class ConsoleSessionReporterTests
             new RequestOutcome(1, 2, false, false, 500, TimeSpan.FromMilliseconds(60), "error")
         };
 
-        reporter.WriteCycleSummary(1, 1, outcomes);
+        reporter.WriteCycleSummary(1, 1, outcomes, TimeSpan.Zero, LoadMode.GentlePacing, batchSize: 1);
 
-        Assert.Contains("Cycle 1/1  OK 0  Fail 2  Avg 0ms", writer.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Cycle 1/1  OK 0  Fail 2  Avg 0ms  N/A", writer.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -317,9 +317,9 @@ public class ConsoleSessionReporterTests
             new RequestOutcome(1, 3, false, true, null, TimeSpan.Zero, "cancelled")
         };
 
-        reporter.WriteCycleSummary(1, 2, outcomes);
+        reporter.WriteCycleSummary(1, 2, outcomes, TimeSpan.FromSeconds(1), LoadMode.GentlePacing, batchSize: 1);
 
-        Assert.Contains("Cycle 1/2  OK 1  Fail 1  Avg 40ms", writer.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Cycle 1/2  OK 1  Fail 1  Avg 40ms  2.0 req/s", writer.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -333,9 +333,9 @@ public class ConsoleSessionReporterTests
             new RequestOutcome(1, 2, true, false, 200, TimeSpan.FromMilliseconds(60), null)
         };
 
-        reporter.WriteCycleSummary(1, 1, outcomes);
+        reporter.WriteCycleSummary(1, 1, outcomes, TimeSpan.FromSeconds(2), LoadMode.GentlePacing, batchSize: 1);
 
-        Assert.Contains("Cycle 1/1  OK 2  Fail 0  Avg 50ms", writer.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Cycle 1/1  OK 2  Fail 0  Avg 50ms  1.0 req/s", writer.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -608,11 +608,24 @@ public class ConsoleSessionReporterTests
     {
         var writer = new StringWriter(CultureInfo.InvariantCulture);
         var reporter = new ConsoleSessionReporter(writer);
-        var snapshot = new SessionProgressSnapshot(20, 60, 20, 0, 0, 2, 3, null, null);
+        var snapshot = new SessionProgressSnapshot(
+            20,
+            60,
+            20,
+            0,
+            0,
+            2,
+            3,
+            null,
+            null,
+            TimeSpan.FromSeconds(20),
+            LoadMode.GentlePacing,
+            Batch: 1,
+            CompletedWaves: 0);
 
         reporter.WriteProgress(snapshot);
 
-        Assert.Equal("[20/60]  OK 20  Fail 0" + Environment.NewLine, writer.ToString());
+        Assert.Equal("[20/60]  OK 20  Fail 0  1.0 req/s" + Environment.NewLine, writer.ToString());
     }
 
     [Fact]
@@ -746,6 +759,60 @@ public class ConsoleSessionReporterTests
         reporter.WriteDryRunPlan(options, 1);
 
         Assert.Contains("Report:   ./out.json (skipped — dry run)", writer.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_ShowCycleWavesPerSecond_When_BatchWriteCycleSummary()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var outcomes = new[]
+        {
+            new RequestOutcome(1, 1, true, false, 200, TimeSpan.FromMilliseconds(40), null),
+            new RequestOutcome(1, 2, true, false, 200, TimeSpan.FromMilliseconds(40), null),
+            new RequestOutcome(1, 3, true, false, 200, TimeSpan.FromMilliseconds(40), null),
+            new RequestOutcome(1, 4, true, false, 200, TimeSpan.FromMilliseconds(40), null)
+        };
+
+        reporter.WriteCycleSummary(1, 1, outcomes, TimeSpan.FromSeconds(4), LoadMode.Batch, batchSize: 2);
+
+        var output = writer.ToString();
+        Assert.Contains("1.0 req/s", output, StringComparison.Ordinal);
+        Assert.Contains("0.5 waves/s", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_ShowSessionThroughput_When_WriteSessionComplete()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var options = CreateOptions();
+        var outcomes = new[]
+        {
+            new RequestOutcome(1, 1, true, false, 200, TimeSpan.FromMilliseconds(30), null),
+            new RequestOutcome(1, 2, true, false, 200, TimeSpan.FromMilliseconds(50), null)
+        };
+        var report = new SessionReport(options, outcomes, false, measuredElapsed: TimeSpan.FromSeconds(4));
+
+        reporter.WriteSessionComplete(report);
+
+        Assert.Contains("Throughput: 0.5 req/s", writer.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_ShowCycleRequestsPerSecond_When_WriteCycleSummary()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var outcomes = new[]
+        {
+            new RequestOutcome(1, 1, true, false, 200, TimeSpan.FromMilliseconds(40), null),
+            new RequestOutcome(1, 2, true, false, 200, TimeSpan.FromMilliseconds(40), null)
+        };
+
+        reporter.WriteCycleSummary(1, 1, outcomes, TimeSpan.FromSeconds(2), LoadMode.GentlePacing, batchSize: 1);
+
+        Assert.Contains("1.0 req/s", writer.ToString(), StringComparison.Ordinal);
     }
 
     private static StressTestOptions CreateOptions() =>

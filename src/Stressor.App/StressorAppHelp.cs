@@ -103,6 +103,8 @@ public static class StressorAppHelp
         output.WriteLine("  Use --verbose failures to print detail only for failed or cancelled requests.");
         output.WriteLine("  Use --verbose full to print detail for every request (short smoke/debug runs).");
         output.WriteLine("  Use --progress for session-wide status lines during long runs (replaces per-cycle summaries).");
+        output.WriteLine("  Progress lines and cycle summaries include live throughput (req/s; waves/s in batch mode).");
+        output.WriteLine("  The final session summary and JSON report include overall measured-session throughput.");
         output.WriteLine("  --progress is ignored when --verbose is active.");
         output.WriteLine("  Use --dry-run to validate URL, payload, and options without sending HTTP requests.");
         output.WriteLine("  --dry-run prints the resolved plan and skips the session; JSON report output is not written.");

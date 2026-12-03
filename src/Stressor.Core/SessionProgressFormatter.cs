@@ -23,6 +23,16 @@ public static class SessionProgressFormatter
             line += $"  Cancel {snapshot.Cancelled.ToString(CultureInfo.InvariantCulture)}";
         }
 
+        var completed = snapshot.Succeeded + snapshot.Failed;
+        var requestsPerSecond = ThroughputCalculator.ComputeRequestsPerSecond(completed, snapshot.MeasuredSessionElapsed);
+        line += $"  {ThroughputFormatter.FormatRequestsPerSecond(requestsPerSecond)}";
+
+        if (snapshot.Load == LoadMode.Batch)
+        {
+            var wavesPerSecond = ThroughputCalculator.ComputeWavesPerSecond(snapshot.CompletedWaves, snapshot.MeasuredSessionElapsed);
+            line += $"  {ThroughputFormatter.FormatWavesPerSecond(wavesPerSecond)}";
+        }
+
         return line;
     }
 

@@ -74,4 +74,49 @@ public class SessionReportTests
         Assert.Null(report.P95Latency);
         Assert.Null(report.P99Latency);
     }
+
+    [Fact]
+    public void Should_ComputeSessionRequestsPerSecond_When_MeasuredElapsedProvided()
+    {
+        var outcomes = new[]
+        {
+            new RequestOutcome(1, 1, true, false, 200, TimeSpan.FromMilliseconds(10), null),
+            new RequestOutcome(1, 2, true, false, 200, TimeSpan.FromMilliseconds(10), null)
+        };
+        var report = new SessionReport(
+            CreateOptions(),
+            outcomes,
+            false,
+            measuredElapsed: TimeSpan.FromSeconds(2));
+
+        Assert.Equal(1.0, report.RequestsPerSecond);
+    }
+
+    [Fact]
+    public void Should_SumPerCycleWaves_When_SessionBatchWavesPerSecond()
+    {
+        var options = new StressTestOptions(
+            new Uri("https://example.com"),
+            "payload.json",
+            HttpMethod.Post,
+            20,
+            TimeSpan.FromSeconds(1),
+            2,
+            Load: LoadMode.Batch,
+            Batch: 15);
+        var outcomes = new List<RequestOutcome>();
+        for (var request = 1; request <= 20; request++)
+        {
+            outcomes.Add(new RequestOutcome(1, request, true, false, 200, TimeSpan.Zero, null));
+        }
+
+        for (var request = 1; request <= 20; request++)
+        {
+            outcomes.Add(new RequestOutcome(2, request, true, false, 200, TimeSpan.Zero, null));
+        }
+
+        var report = new SessionReport(options, outcomes, false, measuredElapsed: TimeSpan.FromSeconds(4));
+
+        Assert.Equal(1.0, report.WavesPerSecond);
+    }
 }
