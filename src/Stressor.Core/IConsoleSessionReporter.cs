@@ -13,7 +13,7 @@ public interface IConsoleSessionReporter
     void WriteWarmupComplete(WarmupPhaseSummary summary);
 
     /// <summary>Writes the resolved session plan without sending requests.</summary>
-    void WriteDryRunPlan(StressTestOptions options, int payloadCount);
+    void WriteDryRunPlan(StressTestOptions options, int payloadCount, TemplateReferenceSummary? templateReferences = null);
 
     /// <summary>Writes per-cycle success, failure, latency, and throughput summary.</summary>
     void WriteCycleSummary(

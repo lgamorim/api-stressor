@@ -326,6 +326,31 @@ Pass the file path with `--payload`:
 
 For body-bearing methods (`POST`, `PUT`, `PATCH`), the selected payload is sent as the request body. For other methods, the payload file is still required and validated, but no body is attached.
 
+### Templating
+
+Payload bodies, the URL, header values (`--header`, `--headers`, and config `headers`), and the `--auth` value support two placeholder syntaxes:
+
+| Syntax | When resolved | Examples |
+|--------|----------------|----------|
+| `${NAME}` | Once at startup from the process environment | `${TOKEN}`, `${BASE_URL}` |
+| `{{name}}` | On every request (including warm-up) | `{{uuid}}`, `{{sessionIndex}}` |
+
+Built-in placeholders:
+
+- `{{uuid}}` — new random UUID per request
+- `{{sessionIndex}}` — 1-based request index across the phase
+- `{{cycle}}` — cycle number
+- `{{request}}` — request number within the cycle
+- `{{timestamp}}` — UTC request start time in ISO 8601 with a `Z` suffix
+
+Escapes: `$${` emits a literal `${`, and `{{{{` emits a literal `{{`. An unterminated `${…` or `{{…` is kept as literal text.
+
+In JSON bodies, substituted values are JSON-escaped (quotes, backslashes, control characters) without adding extra surrounding quotes, so both `"token": "${TOKEN}"` and `"amount": ${AMOUNT}` remain valid JSON. After environment substitution, each payload variant must still be valid JSON.
+
+A referenced environment variable that is not set, or an unknown built-in name, is a validation error that names the variable or built-in. The process exits with code `1` and sends no requests; `--dry-run` reports the same error. Startup summary, `--dry-run` plan, and JSON reports show the URL and options as configured (placeholders unresolved). The dry-run plan lists referenced environment variable names and built-ins used, never their values. `--verbose` output prints the actual request body after substitution.
+
+Payload file paths, report paths, and headers file paths are not templated.
+
 ## Example
 
 ```powershell

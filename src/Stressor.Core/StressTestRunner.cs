@@ -7,18 +7,27 @@ public sealed class StressTestRunner : IStressTestRunner
     private readonly IHttpStressTestClient _httpClient;
     private readonly IConsoleSessionReporter _reporter;
     private readonly TimeProvider _timeProvider;
+    private readonly StressTestTemplatePreparer _templatePreparer;
+    private readonly IRequestTemplateRenderer _templateRenderer;
+    private readonly IEnvironmentVariableReader _environment;
 
     /// <summary>Creates a runner with the given collaborators.</summary>
     public StressTestRunner(
         IJsonPayloadReader payloadReader,
         IHttpStressTestClient httpClient,
         IConsoleSessionReporter reporter,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        StressTestTemplatePreparer templatePreparer,
+        IRequestTemplateRenderer templateRenderer,
+        IEnvironmentVariableReader environment)
     {
         _payloadReader = payloadReader;
         _httpClient = httpClient;
         _reporter = reporter;
         _timeProvider = timeProvider;
+        _templatePreparer = templatePreparer;
+        _templateRenderer = templateRenderer;
+        _environment = environment;
     }
 
     /// <inheritdoc />
@@ -30,11 +39,12 @@ public sealed class StressTestRunner : IStressTestRunner
             throw new ArgumentException(string.Join(" ", validationErrors));
         }
 
-        var payloads = await _payloadReader.ReadAsync(options.PayloadFilePath, cancellationToken).ConfigureAwait(false);
+        var rawPayloads = await _payloadReader.ReadAsync(options.PayloadFilePath, cancellationToken).ConfigureAwait(false);
+        var templatePlan = _templatePreparer.Prepare(options, rawPayloads, _environment);
 
         if (options.DryRun)
         {
-            _reporter.WriteDryRunPlan(options, payloads.Count);
+            _reporter.WriteDryRunPlan(options, templatePlan.Payloads.Count, templatePlan.References);
             return new SessionReport(options, [], false);
         }
 
@@ -44,7 +54,7 @@ public sealed class StressTestRunner : IStressTestRunner
             _reporter.WriteWarmupStart(options);
             var (warmupOutcomes, warmupCancelled) = await RunLoadModePhaseAsync(
                 options,
-                payloads,
+                templatePlan,
                 cancellationToken,
                 isWarmup: true).ConfigureAwait(false);
             warmupSummary = WarmupPhaseSummary.FromOutcomes(warmupOutcomes);
@@ -59,7 +69,7 @@ public sealed class StressTestRunner : IStressTestRunner
         var measuredPhaseStart = _timeProvider.GetUtcNow();
         var (measuredOutcomes, wasCancelled) = await RunLoadModePhaseAsync(
             options,
-            payloads,
+            templatePlan,
             cancellationToken,
             isWarmup: false).ConfigureAwait(false);
         var measuredElapsed = _timeProvider.GetUtcNow() - measuredPhaseStart;
@@ -70,20 +80,20 @@ public sealed class StressTestRunner : IStressTestRunner
 
     private Task<(IReadOnlyList<RequestOutcome> Outcomes, bool WasCancelled)> RunLoadModePhaseAsync(
         StressTestOptions options,
-        IReadOnlyList<string> payloads,
+        StressTestTemplatePlan templatePlan,
         CancellationToken cancellationToken,
         bool isWarmup) =>
         options.Load switch
         {
-            LoadMode.GentlePacing => RunGentlePacingAsync(options, payloads, cancellationToken, isWarmup),
-            LoadMode.FixedRate => RunFixedRateAsync(options, payloads, cancellationToken, isWarmup),
-            LoadMode.Batch => RunBatchAsync(options, payloads, cancellationToken, isWarmup),
+            LoadMode.GentlePacing => RunGentlePacingAsync(options, templatePlan, cancellationToken, isWarmup),
+            LoadMode.FixedRate => RunFixedRateAsync(options, templatePlan, cancellationToken, isWarmup),
+            LoadMode.Batch => RunBatchAsync(options, templatePlan, cancellationToken, isWarmup),
             _ => throw new ArgumentOutOfRangeException(nameof(options), options.Load, "Unsupported load mode.")
         };
 
     private async Task<(IReadOnlyList<RequestOutcome> Outcomes, bool WasCancelled)> RunGentlePacingAsync(
         StressTestOptions options,
-        IReadOnlyList<string> payloads,
+        StressTestTemplatePlan templatePlan,
         CancellationToken cancellationToken,
         bool isWarmup)
     {
@@ -120,43 +130,27 @@ public sealed class StressTestRunner : IStressTestRunner
                     }
                 }
 
-                var payload = payloads[(request - 1) % payloads.Count];
-                var payloadIndex = (request - 1) % payloads.Count + 1;
+                var payloadIndex = (request - 1) % templatePlan.Payloads.Count;
                 var requestStart = elapsed;
                 sessionRequestIndex++;
 
-                var outcome = await _httpClient.SendAsync(
+                var outcome = await SendAndReportAsync(
                     options,
-                    payload,
+                    templatePlan,
+                    payloadIndex,
                     cycle,
                     request,
+                    sessionRequestIndex,
+                    sessionTotalRequests,
+                    totalCycles,
+                    isWarmup,
                     cancellationToken).ConfigureAwait(false);
-
-                outcome = outcome with
-                {
-                    PayloadIndex = payloadIndex,
-                    PayloadCount = payloads.Count
-                };
 
                 elapsed += outcome.Latency;
                 nextRequestStart = requestStart + options.Interval;
 
                 cycleOutcomes.Add(outcome);
                 outcomes.Add(outcome);
-
-                if (!isWarmup)
-                {
-                    ReportVerboseRequestIfNeeded(
-                        options,
-                        cycle,
-                        totalCycles,
-                        request,
-                        payload,
-                        payloads.Count,
-                        sessionRequestIndex,
-                        sessionTotalRequests,
-                        outcome);
-                }
 
                 if (outcome.IsCancelled)
                 {
@@ -211,7 +205,7 @@ public sealed class StressTestRunner : IStressTestRunner
 
     private async Task<(IReadOnlyList<RequestOutcome> Outcomes, bool WasCancelled)> RunFixedRateAsync(
         StressTestOptions options,
-        IReadOnlyList<string> payloads,
+        StressTestTemplatePlan templatePlan,
         CancellationToken cancellationToken,
         bool isWarmup)
     {
@@ -277,13 +271,13 @@ public sealed class StressTestRunner : IStressTestRunner
             }
 
             var request = requestInCycle + 1;
-            var payload = payloads[(request - 1) % payloads.Count];
+            var payloadIndex = (request - 1) % templatePlan.Payloads.Count;
             sessionRequestIndex++;
 
             var task = SendAndReportAsync(
                 options,
-                payloads,
-                payload,
+                templatePlan,
+                payloadIndex,
                 cycle,
                 request,
                 sessionRequestIndex,
@@ -373,7 +367,7 @@ public sealed class StressTestRunner : IStressTestRunner
 
     private async Task<(IReadOnlyList<RequestOutcome> Outcomes, bool WasCancelled)> RunBatchAsync(
         StressTestOptions options,
-        IReadOnlyList<string> payloads,
+        StressTestTemplatePlan templatePlan,
         CancellationToken cancellationToken,
         bool isWarmup)
     {
@@ -417,13 +411,13 @@ public sealed class StressTestRunner : IStressTestRunner
                 for (var i = 0; i < waveSize; i++)
                 {
                     var request = waveStart + i + 1;
-                    var payload = payloads[(request - 1) % payloads.Count];
+                    var payloadIndex = (request - 1) % templatePlan.Payloads.Count;
                     sessionRequestIndex++;
 
                     tasks[i] = SendAndReportAsync(
                         options,
-                        payloads,
-                        payload,
+                        templatePlan,
+                        payloadIndex,
                         cycle,
                         request,
                         sessionRequestIndex,
@@ -587,8 +581,8 @@ public sealed class StressTestRunner : IStressTestRunner
 
     private async Task<RequestOutcome> SendAndReportAsync(
         StressTestOptions options,
-        IReadOnlyList<string> payloads,
-        string payload,
+        StressTestTemplatePlan templatePlan,
+        int payloadIndex,
         int cycle,
         int request,
         int sessionRequestIndex,
@@ -597,18 +591,24 @@ public sealed class StressTestRunner : IStressTestRunner
         bool isWarmup,
         CancellationToken cancellationToken)
     {
-        var payloadIndex = (request - 1) % payloads.Count + 1;
+        var context = new RequestTemplateContext(
+            sessionRequestIndex,
+            cycle,
+            request,
+            _timeProvider.GetUtcNow());
+
+        var resolved = ResolveRequest(templatePlan, payloadIndex, context);
         var outcome = await _httpClient.SendAsync(
             options,
-            payload,
+            resolved,
             cycle,
             request,
             cancellationToken).ConfigureAwait(false);
 
         outcome = outcome with
         {
-            PayloadIndex = payloadIndex,
-            PayloadCount = payloads.Count
+            PayloadIndex = payloadIndex + 1,
+            PayloadCount = templatePlan.Payloads.Count
         };
 
         if (!isWarmup)
@@ -618,14 +618,34 @@ public sealed class StressTestRunner : IStressTestRunner
                 cycle,
                 totalCycles,
                 request,
-                payload,
-                payloads.Count,
+                resolved.Body,
+                templatePlan.Payloads.Count,
                 sessionRequestIndex,
                 sessionTotalRequests,
                 outcome);
         }
 
         return outcome;
+    }
+
+    private ResolvedHttpRequest ResolveRequest(
+        StressTestTemplatePlan plan,
+        int payloadIndex,
+        RequestTemplateContext context)
+    {
+        var url = new Uri(_templateRenderer.Render(plan.Url, context, jsonEscapeBuiltInValues: false), UriKind.Absolute);
+        string? auth = plan.Auth is null
+            ? null
+            : _templateRenderer.Render(plan.Auth, context, jsonEscapeBuiltInValues: false);
+
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, headerTemplate) in plan.Headers)
+        {
+            headers[name] = _templateRenderer.Render(headerTemplate, context, jsonEscapeBuiltInValues: false);
+        }
+
+        var body = _templateRenderer.Render(plan.Payloads[payloadIndex], context, jsonEscapeBuiltInValues: true);
+        return new ResolvedHttpRequest(url, auth, headers, body);
     }
 
     private void ReportVerboseRequestIfNeeded(

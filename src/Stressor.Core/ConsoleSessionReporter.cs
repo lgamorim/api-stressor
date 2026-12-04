@@ -37,12 +37,13 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
             $"Warm-up complete  OK {summary.Succeeded.ToString(CultureInfo.InvariantCulture)}  Fail {summary.Failed.ToString(CultureInfo.InvariantCulture)}  Cancelled {summary.Cancelled.ToString(CultureInfo.InvariantCulture)}");
 
     /// <inheritdoc />
-    public void WriteDryRunPlan(StressTestOptions options, int payloadCount)
+    public void WriteDryRunPlan(StressTestOptions options, int payloadCount, TemplateReferenceSummary? templateReferences = null)
     {
         _output.WriteLine("Dry run — no requests will be sent");
         _output.WriteLine();
         WriteConfigurationSummary(options);
         _output.WriteLine($"  Payload:  {options.PayloadFilePath} ({FormatPayloadCount(payloadCount)})");
+        WriteTemplateReferenceSummary(templateReferences);
 
         if (!string.IsNullOrWhiteSpace(options.ReportFilePath))
         {
@@ -51,6 +52,26 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
 
         _output.WriteLine();
         _output.WriteLine("Validation passed.");
+    }
+
+    private void WriteTemplateReferenceSummary(TemplateReferenceSummary? templateReferences)
+    {
+        if (templateReferences is null)
+        {
+            return;
+        }
+
+        if (templateReferences.EnvironmentVariables.Count > 0)
+        {
+            _output.WriteLine(
+                $"  Env vars: {string.Join(", ", templateReferences.EnvironmentVariables)}");
+        }
+
+        if (templateReferences.BuiltIns.Count > 0)
+        {
+            _output.WriteLine(
+                $"  Built-ins: {string.Join(", ", templateReferences.BuiltIns)}");
+        }
     }
 
     private void WriteConfigurationSummary(StressTestOptions options)

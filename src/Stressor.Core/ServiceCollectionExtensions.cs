@@ -15,6 +15,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IStressTestRunner, StressTestRunner>();
         services.AddSingleton<IConsoleSessionReporter, ConsoleSessionReporter>();
         services.AddSingleton<IJsonSessionReportWriter, JsonSessionReportWriter>();
+        services.AddSingleton<IEnvironmentVariableReader, ProcessEnvironmentVariableReader>();
+        services.AddSingleton<IUuidGenerator, RandomUuidGenerator>();
+        services.AddSingleton<IRequestTemplateRenderer, RequestTemplateRenderer>();
+        services.AddSingleton<StressTestTemplatePreparer>();
         services.AddSingleton(TimeProvider.System);
         return services;
     }

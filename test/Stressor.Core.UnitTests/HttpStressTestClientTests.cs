@@ -16,7 +16,8 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(new HttpMethod(methodName));
 
-        var outcome = await client.SendAsync(options, "{\"a\":1}", 1, 1, TestCancellation.Token);
+        var resolved = TestResolvedHttpRequest.FromBody("{\"a\":1}", url: options.Url);
+        var outcome = await client.SendAsync(options, resolved, 1, 1, TestCancellation.Token);
 
         Assert.True(outcome.IsSuccess);
         var request = Assert.Single(handler.Requests);
@@ -39,7 +40,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(new HttpMethod(methodName));
 
-        await client.SendAsync(options, "{\"a\":1}", 1, 1, TestCancellation.Token);
+        await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{\"a\":1}"), 1, 1, TestCancellation.Token);
 
         var request = Assert.Single(handler.Requests);
         Assert.Null(request.Content);
@@ -51,7 +52,7 @@ public class HttpStressTestClientTests
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.True(outcome.IsSuccess);
         Assert.Equal(200, outcome.StatusCode);
@@ -68,7 +69,7 @@ public class HttpStressTestClientTests
         });
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.False(outcome.IsSuccess);
         Assert.Equal(400, outcome.StatusCode);
@@ -82,7 +83,7 @@ public class HttpStressTestClientTests
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.False(outcome.IsSuccess);
         Assert.Equal(500, outcome.StatusCode);
@@ -95,7 +96,7 @@ public class HttpStressTestClientTests
         var handler = new StubHttpMessageHandler(_ => throw new HttpRequestException("network down"));
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.False(outcome.IsSuccess);
         Assert.Contains("network down", outcome.ErrorMessage, StringComparison.Ordinal);
@@ -109,7 +110,7 @@ public class HttpStressTestClientTests
             new IOException("Connection refused")));
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.False(outcome.IsSuccess);
         Assert.Contains("No connection could be made", outcome.ErrorMessage, StringComparison.Ordinal);
@@ -122,7 +123,7 @@ public class HttpStressTestClientTests
         var handler = new StubHttpMessageHandler(_ => throw new TaskCanceledException());
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.False(outcome.IsSuccess);
         Assert.False(outcome.IsCancelled);
@@ -137,7 +138,7 @@ public class HttpStressTestClientTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, cts.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, cts.Token);
 
         Assert.True(outcome.IsCancelled);
     }
@@ -148,7 +149,7 @@ public class HttpStressTestClientTests
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.True(outcome.IsSuccess);
         Assert.Equal(200, outcome.StatusCode);
@@ -164,7 +165,7 @@ public class HttpStressTestClientTests
             ExpectedStatusCodes = new HashSet<int> { 201 }
         };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.True(outcome.IsSuccess);
         Assert.Equal(201, outcome.StatusCode);
@@ -180,7 +181,7 @@ public class HttpStressTestClientTests
             ExpectedStatusCodes = new HashSet<int> { 200 }
         };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.False(outcome.IsSuccess);
         Assert.Equal(201, outcome.StatusCode);
@@ -197,7 +198,7 @@ public class HttpStressTestClientTests
             ExpectedStatusCodes = new HashSet<int> { 404 }
         };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.True(outcome.IsSuccess);
         Assert.Equal(404, outcome.StatusCode);
@@ -213,7 +214,7 @@ public class HttpStressTestClientTests
             ExpectedStatusCodes = new HashSet<int> { 200, 201 }
         };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.False(outcome.IsSuccess);
         Assert.Contains("expected 200 or 201", outcome.ErrorMessage, StringComparison.Ordinal);
@@ -224,12 +225,12 @@ public class HttpStressTestClientTests
     {
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler);
-        var options = CreateOptions(HttpMethod.Post) with
-        {
-            Headers = new Dictionary<string, string> { ["X-Api-Key"] = "abc123" }
-        };
+        var options = CreateOptions(HttpMethod.Post);
+        var resolved = TestResolvedHttpRequest.FromBody(
+            "{}",
+            headers: new Dictionary<string, string> { ["X-Api-Key"] = "abc123" });
 
-        await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        await client.SendAsync(options, resolved, 1, 1, TestCancellation.Token);
 
         var request = Assert.Single(handler.Requests);
         Assert.True(request.Headers.TryGetValues("X-Api-Key", out var values));
@@ -241,12 +242,12 @@ public class HttpStressTestClientTests
     {
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler);
-        var options = CreateOptions(HttpMethod.Post) with
-        {
-            Headers = new Dictionary<string, string> { ["Content-Type"] = "text/plain" }
-        };
+        var options = CreateOptions(HttpMethod.Post);
+        var resolved = TestResolvedHttpRequest.FromBody(
+            "{}",
+            headers: new Dictionary<string, string> { ["Content-Type"] = "text/plain" });
 
-        await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        await client.SendAsync(options, resolved, 1, 1, TestCancellation.Token);
 
         var request = Assert.Single(handler.Requests);
         Assert.NotNull(request.Content?.Headers.ContentType);
@@ -258,13 +259,13 @@ public class HttpStressTestClientTests
     {
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler);
-        var options = CreateOptions(HttpMethod.Post) with
-        {
-            Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer from-headers" },
-            Auth = "Bearer from-auth"
-        };
+        var options = CreateOptions(HttpMethod.Post);
+        var resolved = TestResolvedHttpRequest.FromBody(
+            "{}",
+            auth: "Bearer from-auth",
+            headers: new Dictionary<string, string> { ["Authorization"] = "Bearer from-headers" });
 
-        await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        await client.SendAsync(options, resolved, 1, 1, TestCancellation.Token);
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal("Bearer from-auth", request.Headers.Authorization?.ToString());
@@ -275,9 +276,10 @@ public class HttpStressTestClientTests
     {
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler);
-        var options = CreateOptions(HttpMethod.Post) with { Auth = "Bearer secret-token" };
+        var options = CreateOptions(HttpMethod.Post);
+        var resolved = TestResolvedHttpRequest.FromBody("{}", auth: "Bearer secret-token");
 
-        await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        await client.SendAsync(options, resolved, 1, 1, TestCancellation.Token);
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal("Bearer secret-token", request.Headers.Authorization?.ToString());
@@ -289,7 +291,7 @@ public class HttpStressTestClientTests
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var client = CreateClient(handler);
 
-        await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         var request = Assert.Single(handler.Requests);
         Assert.Null(request.Headers.Authorization);
@@ -302,7 +304,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(HttpMethod.Post) with { RequestTimeout = TimeSpan.FromMilliseconds(50) };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.False(outcome.IsSuccess);
         Assert.False(outcome.IsCancelled);
@@ -316,7 +318,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(HttpMethod.Post) with { RequestTimeout = TimeSpan.FromMilliseconds(50) };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.True(outcome.IsSuccess);
         Assert.False(outcome.IsCancelled);
@@ -331,7 +333,7 @@ public class HttpStressTestClientTests
         var options = CreateOptions(HttpMethod.Post) with { RequestTimeout = TimeSpan.FromSeconds(30) };
         using var cts = new CancellationTokenSource();
 
-        var sendTask = client.SendAsync(options, "{}", 1, 1, cts.Token);
+        var sendTask = client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, cts.Token);
         cts.Cancel();
 
         var outcome = await sendTask;
@@ -349,7 +351,7 @@ public class HttpStressTestClientTests
         });
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.Null(outcome.ResponseBody);
     }
@@ -364,7 +366,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(HttpMethod.Post) with { Verbose = VerboseMode.Full };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.Equal("""{"id":123}""", outcome.ResponseBody);
     }
@@ -379,7 +381,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(HttpMethod.Post) with { Verbose = VerboseMode.Failures };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.Null(outcome.ResponseBody);
     }
@@ -394,7 +396,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(HttpMethod.Post) with { Verbose = VerboseMode.Failures };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.Equal("""{"detail":"Invalid order"}""", outcome.ResponseBody);
         Assert.Contains("detail: Invalid order", outcome.ErrorMessage, StringComparison.Ordinal);
@@ -409,7 +411,7 @@ public class HttpStressTestClientTests
         });
         var client = CreateClient(handler);
 
-        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(CreateOptions(HttpMethod.Post), TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.Null(outcome.ResponseBody);
         Assert.Contains("detail: Invalid order", outcome.ErrorMessage, StringComparison.Ordinal);
@@ -426,7 +428,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(HttpMethod.Post) with { Verbose = VerboseMode.Full };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.NotNull(outcome.ResponseBody);
         Assert.Contains("... (truncated,", outcome.ResponseBody, StringComparison.Ordinal);
@@ -439,7 +441,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(HttpMethod.Post) with { Verbose = VerboseMode.Failures };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.Null(outcome.ResponseBody);
     }
@@ -454,7 +456,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(HttpMethod.Post) with { Verbose = VerboseMode.Full };
 
-        var outcome = await client.SendAsync(options, "{}", 1, 1, TestCancellation.Token);
+        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
 
         Assert.Null(outcome.ResponseBody);
     }

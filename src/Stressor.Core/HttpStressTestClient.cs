@@ -19,7 +19,7 @@ public sealed class HttpStressTestClient : IHttpStressTestClient
     /// <inheritdoc />
     public async Task<RequestOutcome> SendAsync(
         StressTestOptions options,
-        string payload,
+        ResolvedHttpRequest resolved,
         int cycleNumber,
         int requestNumber,
         CancellationToken cancellationToken = default)
@@ -28,7 +28,7 @@ public sealed class HttpStressTestClient : IHttpStressTestClient
 
         try
         {
-            using var request = CreateRequest(options, payload);
+            using var request = CreateRequest(options, resolved);
             var client = _httpClientFactory.CreateClient(ClientName);
             using var requestCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             requestCts.CancelAfter(options.RequestTimeout);
@@ -132,21 +132,21 @@ public sealed class HttpStressTestClient : IHttpStressTestClient
         }
     }
 
-    internal static HttpRequestMessage CreateRequest(StressTestOptions options, string payload)
+    internal static HttpRequestMessage CreateRequest(StressTestOptions options, ResolvedHttpRequest resolved)
     {
-        var request = new HttpRequestMessage(options.Method, options.Url);
+        var request = new HttpRequestMessage(options.Method, resolved.Url);
 
         if (HttpMethodSupportsBody(options.Method))
         {
-            request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+            request.Content = new StringContent(resolved.Body, Encoding.UTF8, "application/json");
         }
 
-        ApplyHeaders(request, options.Headers);
+        ApplyHeaders(request, resolved.Headers);
 
-        if (!string.IsNullOrWhiteSpace(options.Auth))
+        if (!string.IsNullOrWhiteSpace(resolved.Auth))
         {
             request.Headers.Remove("Authorization");
-            request.Headers.TryAddWithoutValidation("Authorization", options.Auth);
+            request.Headers.TryAddWithoutValidation("Authorization", resolved.Auth);
         }
 
         return request;

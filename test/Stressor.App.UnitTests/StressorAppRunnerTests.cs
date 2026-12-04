@@ -1678,4 +1678,18 @@ public class StressorAppRunnerTests
 
     private static StressTestOptions CreateOptions() =>
         new(new Uri("https://example.com"), "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
+
+    [Fact]
+    public async Task Should_ReturnExitCodeOne_When_MissingEnvironmentVariableInPayload()
+    {
+        var payloadPath = await WriteTempScenarioAsync("""{"t":"${MISSING_VAR}"}""");
+        var services = new ServiceCollection();
+        services.AddStressorCore();
+
+        var exitCode = await new StressorAppRunner(services.BuildServiceProvider()).RunAsync(
+            ["--url", "https://example.com", "--payload", payloadPath, "--requests", "1", "--interval", "1s", "--dry-run"],
+            TestCancellation.Token);
+
+        Assert.Equal(1, exitCode);
+    }
 }

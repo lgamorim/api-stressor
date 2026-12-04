@@ -86,6 +86,15 @@ public static class StressorAppHelp
         output.WriteLine("  Multi-payload: root object with only a \"payloads\" array; items rotate");
         output.WriteLine("    per request within each cycle, wrapping when requests exceed payload count.");
         output.WriteLine();
+        output.WriteLine("Payload templating:");
+        output.WriteLine("  ${NAME} — environment variable, resolved once at startup.");
+        output.WriteLine("  {{name}} — built-in per request: uuid, sessionIndex, cycle, request, timestamp.");
+        output.WriteLine("  Escapes: $${ -> literal ${; {{{{ -> literal {{.");
+        output.WriteLine("  Unterminated placeholders are kept as literal text.");
+        output.WriteLine("  Templates apply to payload bodies, URL, header values, and --auth (not file paths).");
+        output.WriteLine("  Body substitutions are JSON-escaped; missing env vars fail with exit 1.");
+        output.WriteLine("  Dry-run and reports show placeholder names only; verbose shows resolved bodies.");
+        output.WriteLine();
         output.WriteLine("Load:");
         output.WriteLine("  --load gentle-pacing (default): minimum delay between request starts; waits for each response.");
         output.WriteLine("  --load fixed-rate: starts every interval on a fixed schedule; requests may overlap.");

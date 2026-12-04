@@ -19,9 +19,7 @@ public class StressTestRunnerTests
         var report = await runner.RunAsync(options, TestCancellation.Token);
 
         Assert.Equal(1, report.TotalRequests);
-        await _httpClient.Received(1).SendAsync(
-            options,
-            "{}",
+        await _httpClient.Received(1).SendAsync(options, Arg.Is<ResolvedHttpRequest>(r => r.Body == "{}"),
             1,
             1,
             Arg.Any<CancellationToken>());
@@ -39,7 +37,7 @@ public class StressTestRunnerTests
         Assert.Equal(6, report.TotalRequests);
         await _httpClient.Received(6).SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -80,7 +78,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -88,7 +86,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -128,7 +126,7 @@ public class StressTestRunnerTests
         Assert.True(report.WasCancelled);
         await _httpClient.DidNotReceive().SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -142,7 +140,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -150,7 +148,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -171,7 +169,7 @@ public class StressTestRunnerTests
         ConfigureSuccessfulRequest();
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -191,7 +189,7 @@ public class StressTestRunnerTests
         ConfigureSuccessfulRequest();
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -209,7 +207,7 @@ public class StressTestRunnerTests
     public async Task Should_SendSamePayloadEveryRequest_When_SinglePayloadList()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "same" });
+            .Returns(new[] { "\"same\"" });
         ConfigureSuccessfulRequestForAnyPayload();
 
         var runner = CreateRunner();
@@ -217,7 +215,7 @@ public class StressTestRunnerTests
 
         await _httpClient.Received(6).SendAsync(
             Arg.Any<StressTestOptions>(),
-            "same",
+            Arg.Is<ResolvedHttpRequest>(r => r.Body == "\"same\""),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -226,65 +224,65 @@ public class StressTestRunnerTests
     [Fact]
     public async Task Should_RotateAndWrapsWithinCycle_When_MultiplePayloads()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
 
         await runner.RunAsync(CreateOptions(requests: 5, cycles: 1), TestCancellation.Token);
 
-        await AssertPayloadSequenceAsync(["a", "b", "c", "a", "b"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\"", "\"c\"", "\"a\"", "\"b\""]);
     }
 
     [Fact]
     public async Task Should_ExactCountNoWrap_When_MultiplePayloads()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
 
         await runner.RunAsync(CreateOptions(requests: 3, cycles: 1), TestCancellation.Token);
 
-        await AssertPayloadSequenceAsync(["a", "b", "c"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\"", "\"c\""]);
     }
 
     [Fact]
     public async Task Should_PartialCountNoWrap_When_MultiplePayloads()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
 
         await runner.RunAsync(CreateOptions(requests: 2, cycles: 1), TestCancellation.Token);
 
-        await AssertPayloadSequenceAsync(["a", "b"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\""]);
     }
 
     [Fact]
     public async Task Should_OneRequestUseFirstOnly_When_MultiplePayloads()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
 
         await runner.RunAsync(CreateOptions(requests: 1, cycles: 1), TestCancellation.Token);
 
-        await AssertPayloadSequenceAsync(["a"]);
+        await AssertPayloadSequenceAsync(["\"a\""]);
     }
 
     [Fact]
     public async Task Should_ResetAtStartOfNextCycle_When_MultiplePayloads()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
 
         await runner.RunAsync(CreateOptions(requests: 4, cycles: 2), TestCancellation.Token);
 
-        await AssertPayloadSequenceAsync(["a", "b", "c", "a", "a", "b", "c", "a"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\"", "\"c\"", "\"a\"", "\"a\"", "\"b\"", "\"c\"", "\"a\""]);
     }
 
     [Fact]
     public async Task Should_FailureContinueRotation_When_MultiplePayloads()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -294,17 +292,17 @@ public class StressTestRunnerTests
         var report = await runner.RunAsync(CreateOptions(requests: 3, cycles: 1), TestCancellation.Token);
 
         Assert.Equal(3, report.TotalRequests);
-        await AssertPayloadSequenceAsync(["a", "b", "c"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\"", "\"c\""]);
     }
 
     [Fact]
     public async Task Should_StopRotation_When_MultiplePayloads_CancelledMidCycle()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -312,7 +310,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -323,7 +321,7 @@ public class StressTestRunnerTests
 
         Assert.Equal(2, report.TotalRequests);
         Assert.True(report.WasCancelled);
-        await AssertPayloadSequenceAsync(["a", "b"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\""]);
     }
 
     [Fact]
@@ -392,7 +390,7 @@ public class StressTestRunnerTests
     [Fact]
     public async Task Should_PassCorrectPositionPayloadAndIndex_When_VerboseFull()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
 
         await runner.RunAsync(CreateOptions(requests: 3, cycles: 2, verbose: VerboseMode.Full), TestCancellation.Token);
@@ -402,7 +400,7 @@ public class StressTestRunnerTests
             2,
             2,
             3,
-            "b",
+            "\"b\"",
             5,
             6,
             2,
@@ -437,7 +435,7 @@ public class StressTestRunnerTests
         ConfigureSuccessfulRequest();
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -466,7 +464,7 @@ public class StressTestRunnerTests
         ConfigureSuccessfulRequest();
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -520,7 +518,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -528,7 +526,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -571,7 +569,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Any<int>(),
                 Arg.Any<CancellationToken>())
@@ -602,7 +600,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -610,7 +608,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -659,7 +657,7 @@ public class StressTestRunnerTests
         Assert.True(report.WasCancelled);
         await _httpClient.DidNotReceive().SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -676,7 +674,7 @@ public class StressTestRunnerTests
 
         ConfigureSuccessfulRequestForAnyPayload();
 
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 3, cycles: 1, load: LoadMode.FixedRate);
 
         var report = await runner.RunAsync(options, cts.Token);
@@ -685,7 +683,7 @@ public class StressTestRunnerTests
         Assert.True(report.WasCancelled);
         await _httpClient.Received(2).SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -694,13 +692,13 @@ public class StressTestRunnerTests
     [Fact]
     public async Task Should_RotateWithinCycle_When_FixedRate_MultiplePayloads()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
         var options = CreateOptions(requests: 4, cycles: 1, load: LoadMode.FixedRate);
 
         await runner.RunAsync(options, TestCancellation.Token);
 
-        await AssertPayloadSequenceAsync(["a", "b", "c", "a"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\"", "\"c\"", "\"a\""]);
     }
 
     [Fact]
@@ -709,7 +707,7 @@ public class StressTestRunnerTests
         ConfigureSuccessfulRequest();
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -729,7 +727,7 @@ public class StressTestRunnerTests
         ConfigureSuccessfulRequest();
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -848,9 +846,7 @@ public class StressTestRunnerTests
         var report = await runner.RunAsync(options, TestCancellation.Token);
 
         Assert.Equal(1, report.TotalRequests);
-        await _httpClient.Received(1).SendAsync(
-            options,
-            "{}",
+        await _httpClient.Received(1).SendAsync(options, Arg.Is<ResolvedHttpRequest>(r => r.Body == "{}"),
             1,
             1,
             Arg.Any<CancellationToken>());
@@ -867,7 +863,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -875,7 +871,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -887,7 +883,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 3),
                 Arg.Any<CancellationToken>())
@@ -917,7 +913,7 @@ public class StressTestRunnerTests
         Assert.Equal(5, report.TotalRequests);
         await _httpClient.Received(5).SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -926,13 +922,13 @@ public class StressTestRunnerTests
     [Fact]
     public async Task Should_UseCorrectPayloadRotation_When_Batch_PartialFinalWave()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
         var options = CreateOptions(requests: 7, cycles: 1, load: LoadMode.Batch, batch: 3);
 
         await runner.RunAsync(options, TestCancellation.Token);
 
-        await AssertPayloadSequenceAsync(["a", "b", "c", "a", "b", "c", "a"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\"", "\"c\"", "\"a\"", "\"b\"", "\"c\"", "\"a\""]);
     }
 
     [Fact]
@@ -969,7 +965,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -977,7 +973,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -1030,7 +1026,7 @@ public class StressTestRunnerTests
         Assert.True(report.WasCancelled);
         await _httpClient.DidNotReceive().SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -1047,7 +1043,7 @@ public class StressTestRunnerTests
 
         ConfigureSuccessfulRequestForAnyPayload();
 
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 6, cycles: 1, load: LoadMode.Batch, batch: 2);
 
         var report = await runner.RunAsync(options, cts.Token);
@@ -1062,7 +1058,7 @@ public class StressTestRunnerTests
         ConfigureSuccessfulRequest();
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -1204,7 +1200,7 @@ public class StressTestRunnerTests
 
         ConfigureSuccessfulRequestForAnyPayload();
 
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 1, cycles: 2, cycleIntervalMs: 5000);
 
         var report = await runner.RunAsync(options, cts.Token);
@@ -1213,7 +1209,7 @@ public class StressTestRunnerTests
         Assert.True(report.WasCancelled);
         await _httpClient.Received(1).SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Is<int>(cycle => cycle == 1),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -1227,7 +1223,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 1),
                 Arg.Any<CancellationToken>())
@@ -1235,7 +1231,7 @@ public class StressTestRunnerTests
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Is<int>(n => n == 2),
                 Arg.Any<CancellationToken>())
@@ -1255,13 +1251,13 @@ public class StressTestRunnerTests
     [Fact]
     public async Task Should_ResetAtNextCycle_When_GentlePacing_CycleIntervalWithMultiplePayloads()
     {
-        ConfigureMultiplePayloads(["a", "b", "c"]);
+        ConfigureMultiplePayloads(["\"a\"", "\"b\"", "\"c\""]);
         var runner = CreateRunner();
         var options = CreateOptions(requests: 4, cycles: 2, cycleIntervalMs: 1000);
 
         await runner.RunAsync(options, TestCancellation.Token);
 
-        await AssertPayloadSequenceAsync(["a", "b", "c", "a", "a", "b", "c", "a"]);
+        await AssertPayloadSequenceAsync(["\"a\"", "\"b\"", "\"c\"", "\"a\"", "\"a\"", "\"b\"", "\"c\"", "\"a\""]);
         AssertApproximateDelay(TimeSpan.FromMilliseconds(1000), _timeProvider.Delays[3]);
     }
 
@@ -1315,7 +1311,7 @@ public class StressTestRunnerTests
 
         ConfigureSuccessfulRequestForAnyPayload();
 
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 1, cycles: 2, load: LoadMode.Batch, batch: 1, cycleIntervalMs: 5000);
 
         var report = await runner.RunAsync(options, cts.Token);
@@ -1363,7 +1359,7 @@ public class StressTestRunnerTests
 
         ConfigureSuccessfulRequestForAnyPayload();
 
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 1, cycles: 2, load: LoadMode.FixedRate, cycleIntervalMs: 5000);
 
         var report = await runner.RunAsync(options, cts.Token);
@@ -1395,7 +1391,7 @@ public class StressTestRunnerTests
     {
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
-                Arg.Any<string>(),
+                Arg.Any<ResolvedHttpRequest>(),
                 Arg.Any<int>(),
                 Arg.Any<int>(),
                 Arg.Any<CancellationToken>())
@@ -1419,7 +1415,7 @@ public class StressTestRunnerTests
     {
         var receivedCalls = _httpClient.ReceivedCalls()
             .Where(call => call.GetMethodInfo().Name == nameof(IHttpStressTestClient.SendAsync))
-            .Select(call => call.GetArguments()[1] as string)
+            .Select(call => (call.GetArguments()[1] as ResolvedHttpRequest)?.Body)
             .ToList();
 
         Assert.Equal(expectedPayloads.Length, receivedCalls.Count);
@@ -1431,8 +1427,30 @@ public class StressTestRunnerTests
         await Task.CompletedTask;
     }
 
-    private StressTestRunner CreateRunner() =>
-        new(_payloadReader, _httpClient, _reporter, _timeProvider);
+    private StressTestRunner CreateRunner(
+        TimeProvider? timeProvider = null,
+        IRequestTemplateRenderer? templateRenderer = null) =>
+        new(
+            _payloadReader,
+            _httpClient,
+            _reporter,
+            timeProvider ?? _timeProvider,
+            new StressTestTemplatePreparer(),
+            templateRenderer ?? new RequestTemplateRenderer(new RandomUuidGenerator()),
+            new FakeEnvironmentVariableReader());
+
+    private StressTestRunner CreateRunnerWithEnvironment(
+        FakeEnvironmentVariableReader environment,
+        TimeProvider? timeProvider = null,
+        IRequestTemplateRenderer? templateRenderer = null) =>
+        new(
+            _payloadReader,
+            _httpClient,
+            _reporter,
+            timeProvider ?? _timeProvider,
+            new StressTestTemplatePreparer(),
+            templateRenderer ?? new RequestTemplateRenderer(new RandomUuidGenerator()),
+            environment);
 
     [Fact]
     public async Task Should_SetWasCancelled_When_CancelledDuringDurationMode()
@@ -1445,7 +1463,7 @@ public class StressTestRunnerTests
 
         ConfigureSuccessfulRequestForAnyPayload();
 
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 5000, duration: TimeSpan.FromHours(1));
 
         var report = await runner.RunAsync(options, cts.Token);
@@ -1454,7 +1472,7 @@ public class StressTestRunnerTests
         Assert.True(report.WasCancelled);
         await _httpClient.Received(1).SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Is<int>(cycle => cycle == 1),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -1465,7 +1483,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 1000, duration: TimeSpan.FromSeconds(5));
 
         var report = await runner.RunAsync(options, TestCancellation.Token);
@@ -1478,7 +1496,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 2000, duration: TimeSpan.FromSeconds(3));
 
         var report = await runner.RunAsync(options, TestCancellation.Token);
@@ -1491,7 +1509,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 2, cycles: 1, intervalMs: 1000, cycleIntervalMs: 5000, duration: TimeSpan.FromMilliseconds(1));
 
         var report = await runner.RunAsync(options, TestCancellation.Token);
@@ -1504,7 +1522,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 1, intervalMs: 1000, load: LoadMode.FixedRate, cycleIntervalMs: 1000, duration: TimeSpan.FromSeconds(3));
 
         var report = await runner.RunAsync(options, TestCancellation.Token);
@@ -1517,7 +1535,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 2, cycles: 1, intervalMs: 0, load: LoadMode.Batch, batch: 2, cycleIntervalMs: 1000, duration: TimeSpan.FromSeconds(3));
 
         var report = await runner.RunAsync(options, TestCancellation.Token);
@@ -1566,7 +1584,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 1000, duration: TimeSpan.FromSeconds(5), progress: true);
 
         await runner.RunAsync(options, TestCancellation.Token);
@@ -1600,7 +1618,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 2, intervalMs: 1, cycleIntervalMs: 1000)
             with
         { Warmup = TimeSpan.FromSeconds(3) };
@@ -1612,7 +1630,7 @@ public class StressTestRunnerTests
         Assert.Equal(3, report.WarmupSummary.TotalRequests);
         await _httpClient.Received(5).SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -1630,14 +1648,15 @@ public class StressTestRunnerTests
 
         await _httpClient.DidNotReceive().SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
         _reporter.DidNotReceive().WriteWarmupStart(Arg.Any<StressTestOptions>());
         _reporter.Received(1).WriteDryRunPlan(
             Arg.Is<StressTestOptions>(o => o.Warmup == TimeSpan.FromSeconds(30)),
-            1);
+            1,
+            Arg.Any<TemplateReferenceSummary>());
     }
 
     [Fact]
@@ -1658,7 +1677,7 @@ public class StressTestRunnerTests
             });
 
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 1, intervalMs: 1000, cycleIntervalMs: 1000, progress: true)
             with
         { Warmup = TimeSpan.FromSeconds(2) };
@@ -1692,7 +1711,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 2000)
             with
         { Warmup = TimeSpan.FromSeconds(3) };
@@ -1708,7 +1727,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 1, intervalMs: 1000, load: LoadMode.FixedRate, cycleIntervalMs: 1000)
             with
         { Warmup = TimeSpan.FromSeconds(3) };
@@ -1724,7 +1743,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 2, cycles: 1, intervalMs: 0, load: LoadMode.Batch, batch: 2, cycleIntervalMs: 1000)
             with
         { Warmup = TimeSpan.FromSeconds(3) };
@@ -1753,7 +1772,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 1000, duration: TimeSpan.FromSeconds(2))
             with
         { Warmup = TimeSpan.FromSeconds(2) };
@@ -1775,10 +1794,11 @@ public class StressTestRunnerTests
 
         _reporter.Received(1).WriteDryRunPlan(
             Arg.Is<StressTestOptions>(o => o.DryRun),
-            1);
+            1,
+            Arg.Any<TemplateReferenceSummary>());
         await _httpClient.DidNotReceive().SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Any<string>(),
+            Arg.Any<ResolvedHttpRequest>(),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -1841,7 +1861,7 @@ public class StressTestRunnerTests
     {
         ConfigureSuccessfulRequest();
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 2, cycles: 1, intervalMs: 1000)
             with
         { Warmup = TimeSpan.FromSeconds(5) };
@@ -1904,7 +1924,7 @@ public class StressTestRunnerTests
                 Arg.Any<int>()))
             .Do(callInfo => partialCycleElapsed = callInfo.ArgAt<TimeSpan>(3));
 
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 2, cycles: 2, intervalMs: 1000, cycleIntervalMs: 5000, load: LoadMode.FixedRate);
 
         var report = await runner.RunAsync(options, cts.Token);
@@ -1930,7 +1950,7 @@ public class StressTestRunnerTests
             .Do(callInfo => firstCycleElapsed = callInfo.ArgAt<TimeSpan>(3));
 
         var advancingTime = new AdvancingTimeProvider();
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, advancingTime);
+        var runner = CreateRunner(advancingTime);
         var options = CreateOptions(requests: 2, cycles: 2, intervalMs: 1000, cycleIntervalMs: 5000, load: LoadMode.FixedRate);
 
         await runner.RunAsync(options, TestCancellation.Token);
@@ -1946,7 +1966,7 @@ public class StressTestRunnerTests
         var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
         cts.Cancel();
 
-        var runner = new StressTestRunner(_payloadReader, _httpClient, _reporter, cancellingTimeProvider);
+        var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 10, cycles: 5, intervalMs: 1000);
 
         var report = await runner.RunAsync(options, cts.Token);
@@ -1969,6 +1989,136 @@ public class StressTestRunnerTests
     {
         var difference = Math.Abs((expected - actual).TotalMilliseconds);
         Assert.True(difference < 50, $"Expected delay near {expected}, but was {actual}.");
+    }
+
+    [Fact]
+    public async Task Should_SubstituteBuiltInSessionIndex_When_PayloadContainsTemplate()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{\"i\":{{sessionIndex}}}" });
+        ConfigureSuccessfulRequestForAnyPayload();
+        var runner = CreateRunner();
+
+        await runner.RunAsync(CreateOptions(requests: 1, cycles: 1), TestCancellation.Token);
+
+        await _httpClient.Received(1).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Is<ResolvedHttpRequest>(r => r.Body == "{\"i\":1}"),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_CallTemplateRendererWithJsonEscapeForBody_When_SendingRequest()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{\"i\":{{sessionIndex}}}" });
+        ConfigureSuccessfulRequestForAnyPayload();
+        var templateRenderer = Substitute.For<IRequestTemplateRenderer>();
+        templateRenderer.Render(
+                Arg.Any<EnvCompiledTemplate>(),
+                Arg.Any<RequestTemplateContext>(),
+                Arg.Is(false))
+            .Returns(call =>
+            {
+                var template = call.ArgAt<EnvCompiledTemplate>(0);
+                var context = call.ArgAt<RequestTemplateContext>(1);
+                return new RequestTemplateRenderer(new RandomUuidGenerator())
+                    .Render(template, context, jsonEscapeBuiltInValues: false);
+            });
+        templateRenderer.Render(
+                Arg.Any<EnvCompiledTemplate>(),
+                Arg.Any<RequestTemplateContext>(),
+                Arg.Is(true))
+            .Returns(call =>
+            {
+                var template = call.ArgAt<EnvCompiledTemplate>(0);
+                var context = call.ArgAt<RequestTemplateContext>(1);
+                return new RequestTemplateRenderer(new RandomUuidGenerator())
+                    .Render(template, context, jsonEscapeBuiltInValues: true);
+            });
+        var runner = CreateRunner(templateRenderer: templateRenderer);
+
+        await runner.RunAsync(CreateOptions(requests: 1, cycles: 1), TestCancellation.Token);
+
+        templateRenderer.Received()
+            .Render(Arg.Any<EnvCompiledTemplate>(), Arg.Any<RequestTemplateContext>(), Arg.Is(true));
+        templateRenderer.Received()
+            .Render(Arg.Any<EnvCompiledTemplate>(), Arg.Any<RequestTemplateContext>(), Arg.Is(false));
+    }
+
+    [Fact]
+    public async Task Should_SubstituteBuiltInOnUrlAuthAndHeader_When_NonBodySurfacesTemplated()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{}" });
+        ConfigureSuccessfulRequestForAnyPayload();
+        var environment = new FakeEnvironmentVariableReader(new Dictionary<string, string> { ["TOKEN"] = "secret" });
+        var options = CreateOptions(requests: 1, cycles: 1)
+            with
+        {
+            Url = new Uri("https://example.com/cycles/{{cycle}}/requests/{{request}}", UriKind.Absolute),
+            Auth = "Bearer ${TOKEN}",
+            Headers = new Dictionary<string, string> { ["X-Session"] = "idx-{{sessionIndex}}" }
+        };
+
+        var runner = CreateRunnerWithEnvironment(environment);
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        await _httpClient.Received(1).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Is<ResolvedHttpRequest>(r =>
+                r.Url.ToString().Contains("/cycles/1/requests/1", StringComparison.Ordinal)
+                && r.Auth == "Bearer secret"
+                && r.Headers["X-Session"] == "idx-1"),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_SubstituteBuiltInDuringWarmupOnFixedRate_When_WarmupConfigured()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{\"n\":{{sessionIndex}},\"c\":{{cycle}},\"r\":{{request}}}" });
+        ConfigureSuccessfulRequestForAnyPayload();
+        var advancingTime = new AdvancingTimeProvider();
+        var runner = CreateRunner(advancingTime);
+        var options = CreateOptions(requests: 2, cycles: 1, intervalMs: 100, load: LoadMode.FixedRate)
+            with
+        { Warmup = TimeSpan.FromSeconds(30) };
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        await _httpClient.Received()
+            .SendAsync(
+                Arg.Any<StressTestOptions>(),
+                Arg.Is<ResolvedHttpRequest>(r =>
+                    r.Body.Contains("\"n\":1", StringComparison.Ordinal)
+                    && r.Body.Contains("\"c\":1", StringComparison.Ordinal)
+                    && r.Body.Contains("\"r\":1", StringComparison.Ordinal)),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_ThrowTemplateValidationException_When_EnvironmentVariableMissing()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{\"t\":\"${MISSING}\"}" });
+        var runner = CreateRunnerWithEnvironment(new FakeEnvironmentVariableReader());
+
+        await Assert.ThrowsAsync<TemplateValidationException>(() =>
+            runner.RunAsync(CreateOptions(), TestCancellation.Token));
+
+        await _httpClient.DidNotReceive().SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Any<ResolvedHttpRequest>(),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
     }
 
 }

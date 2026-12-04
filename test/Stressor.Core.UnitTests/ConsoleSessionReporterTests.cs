@@ -762,6 +762,22 @@ public class ConsoleSessionReporterTests
     }
 
     [Fact]
+    public void Should_PrintTemplateReferenceNames_When_WriteDryRunPlanWithReferences()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var options = CreateOptions();
+        var references = new TemplateReferenceSummary(["TOKEN"], ["uuid", "sessionIndex"]);
+
+        reporter.WriteDryRunPlan(options, 1, references);
+
+        var output = writer.ToString();
+        Assert.Contains("Env vars: TOKEN", output, StringComparison.Ordinal);
+        Assert.Contains("Built-ins: uuid, sessionIndex", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", output, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Should_ShowCycleWavesPerSecond_When_BatchWriteCycleSummary()
     {
         var writer = new StringWriter(CultureInfo.InvariantCulture);
