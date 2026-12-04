@@ -8,7 +8,28 @@ permissions:
   contents: write
 
 jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Verify tag matches project version
+        shell: bash
+        run: |
+          set -euo pipefail
+          project_version=$(dotnet msbuild src/Stressor.App/Stressor.App.csproj -getProperty:Version)
+          expected_tag="v${project_version}"
+          if [ "$GITHUB_REF_NAME" != "$expected_tag" ]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' does not match project version '$project_version' (expected tag '$expected_tag')."
+            exit 1
+          fi
+
   build:
+    needs: check-version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

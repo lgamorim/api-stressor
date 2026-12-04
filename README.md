@@ -9,7 +9,7 @@ A command-line tool for stress testing HTTP API endpoints. It sends repeated req
 
 ## Installation
 
-Download the latest release for your platform from [GitHub Releases](https://github.com/lgamorim/api-stressor/releases):
+Download the latest release for your platform from [GitHub Releases](https://github.com/lgamorim/api-stressor/releases). To cut a release, bump `<Version>` in `Directory.Build.props` on `master` first, then push a tag `v` plus that version (for example `v1.0.0-beta.2`). The release workflow fails if the tag does not match the project version.
 
 | Platform | Archive |
 |----------|---------|
