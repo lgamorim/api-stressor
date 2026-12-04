@@ -65,6 +65,29 @@ public class JsonSessionReportWriterTests
     }
 
     [Fact]
+    public async Task Should_WriteMaskedUrl_When_ConfigurationContainsSecrets()
+    {
+        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "report.json");
+        var writer = new JsonSessionReportWriter(TimeProvider.System);
+        var options = CreateOptions() with { Url = "https://user:pass@host/path?api_key=abc&page=2" };
+        var report = new SessionReport(
+            options,
+            [new RequestOutcome(1, 1, true, false, 200, TimeSpan.FromMilliseconds(45), null)],
+            false);
+
+        await writer.WriteAsync(report, reportPath, 0, "1.0.0-beta", TestCancellation.Token);
+
+        var json = await File.ReadAllTextAsync(reportPath, TestCancellation.Token);
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(
+            "https://***@host/path?api_key=***&page=***",
+            document.RootElement.GetProperty("configuration").GetProperty("url").GetString());
+        Assert.DoesNotContain("user:pass", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("api_key=abc", json, StringComparison.Ordinal);
+        Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
+    }
+
+    [Fact]
     public async Task Should_ThrowArgumentException_When_PathEmpty()
     {
         var writer = new JsonSessionReportWriter(TimeProvider.System);

@@ -223,7 +223,7 @@ Write a machine-readable session report with `--report` or `report` in the scena
 --report ./results/session-report.json
 ```
 
-The report includes session metadata, redacted configuration (no auth or header values), summary counts, latency percentiles, measured-session throughput (`requestsPerSecond`, optional `wavesPerSecond` in batch mode, and `elapsedMs`), and per-request outcomes. It is written after every run, including partial or cancelled sessions. Use it in CI to assert on `exitCode`, failure counts, or latency thresholds.
+The report includes session metadata, redacted configuration (no auth or header values; `configuration.url` masks userinfo and every query value while keeping parameter names), summary counts, latency percentiles, measured-session throughput (`requestsPerSecond`, optional `wavesPerSecond` in batch mode, and `elapsedMs`), and per-request outcomes. It is written after every run, including partial or cancelled sessions. Use it in CI to assert on `exitCode`, failure counts, or latency thresholds.
 
 ### Interval formats
 
@@ -349,7 +349,7 @@ In JSON bodies, substituted values are JSON-escaped (quotes, backslashes, contro
 
 Built-in `{{name}}` placeholders must sit inside JSON strings in the payload file (for example `"sessionIndex": "{{sessionIndex}}"`). Unquoted built-ins are not substituted at load time and are rejected as invalid JSON.
 
-A referenced environment variable that is not set, or an unknown built-in name, is a validation error that names the variable or built-in. The process exits with code `1` and sends no requests; `--dry-run` reports the same error. Startup summary, `--dry-run` plan, and JSON reports show the URL and options as configured (placeholders unresolved). The dry-run plan lists referenced environment variable names and built-ins used, never their values. `--verbose` output prints the actual request body after substitution.
+A referenced environment variable that is not set, or an unknown built-in name, is a validation error that names the variable or built-in. The process exits with code `1` and sends no requests; `--dry-run` reports the same error. Startup summary and `--dry-run` plan show the URL and options as configured (placeholders unresolved). JSON reports include the configured URL with placeholders still unresolved, but userinfo and query values are masked so credentials and secrets in the URL do not appear in the file. The dry-run plan lists referenced environment variable names and built-ins used, never their values. `--verbose` output prints the actual request body after substitution.
 
 Payload file paths, report paths, and headers file paths are not templated.
 

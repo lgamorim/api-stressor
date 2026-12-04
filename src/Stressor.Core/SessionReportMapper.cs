@@ -20,7 +20,7 @@ public static class SessionReportMapper
             ExitCode = exitCode,
             Configuration = new SessionReportConfigurationDocument
             {
-                Url = options.Url,
+                Url = ReportUrlMasker.Mask(options.Url),
                 Method = options.Method.Method,
                 RequestsPerCycle = options.RequestsPerInterval,
                 Cycles = options.IsDurationLimited ? null : options.Cycles,

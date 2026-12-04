@@ -98,6 +98,20 @@ public class SessionReportMapperTests
     }
 
     [Fact]
+    public void Should_WriteMaskedUrl_When_MappingConfiguration()
+    {
+        var options = CreateOptions() with
+        {
+            Url = "https://user:pass@host/path?api_key=abc&page=2"
+        };
+        var report = new SessionReport(options, [], false);
+
+        var document = SessionReportMapper.ToDocument(report, 0, "1.0.0-beta", CompletedAt);
+
+        Assert.Equal("https://***@host/path?api_key=***&page=***", document.Configuration.Url);
+    }
+
+    [Fact]
     public void Should_AssignSessionIndex_When_MappingOutcomes()
     {
         var options = CreateOptions();
