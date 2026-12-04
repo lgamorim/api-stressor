@@ -75,5 +75,5 @@ public class JsonSessionReportWriterTests
     }
 
     private static StressTestOptions CreateOptions() =>
-        new(new Uri("https://example.com"), "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
+        new("https://example.com", "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
 }

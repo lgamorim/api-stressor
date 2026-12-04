@@ -1245,7 +1245,16 @@ public class StressorAppRunnerTests
     {
         var services = new ServiceCollection();
         services.AddStressorCore();
+        services.AddHttpClient("stressor");
         services.AddSingleton(stressTestRunner ?? Substitute.For<IStressTestRunner>());
+        return services.BuildServiceProvider();
+    }
+
+    private static ServiceProvider CreateIntegrationProvider()
+    {
+        var services = new ServiceCollection();
+        services.AddStressorCore();
+        services.AddHttpClient("stressor");
         return services.BuildServiceProvider();
     }
 
@@ -1263,7 +1272,7 @@ public class StressorAppRunnerTests
             """);
 
         var stressTestRunner = Substitute.For<IStressTestRunner>();
-        var options = CreateOptions() with { Url = new Uri("https://example.com/orders") };
+        var options = CreateOptions() with { Url = "https://example.com/orders" };
         var report = new SessionReport(options, [new RequestOutcome(1, 1, true, false, 200, TimeSpan.Zero, null)], false);
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>()).Returns(report);
 
@@ -1271,7 +1280,7 @@ public class StressorAppRunnerTests
 
         Assert.Equal(0, exitCode);
         await stressTestRunner.Received(1).RunAsync(
-            Arg.Is<StressTestOptions>(o => o.Url == new Uri("https://example.com/orders")),
+            Arg.Is<StressTestOptions>(o => o.Url == "https://example.com/orders"),
             Arg.Any<CancellationToken>());
     }
 
@@ -1714,19 +1723,46 @@ public class StressorAppRunnerTests
     }
 
     private static StressTestOptions CreateOptions() =>
-        new(new Uri("https://example.com"), "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
+        new("https://example.com", "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
 
     [Fact]
     public async Task Should_ReturnExitCodeOne_When_MissingEnvironmentVariableInPayload()
     {
         var payloadPath = await WriteTempScenarioAsync("""{"t":"${MISSING_VAR}"}""");
-        var services = new ServiceCollection();
-        services.AddStressorCore();
 
-        var exitCode = await new StressorAppRunner(services.BuildServiceProvider()).RunAsync(
+        var exitCode = await new StressorAppRunner(CreateIntegrationProvider()).RunAsync(
             ["--url", "https://example.com", "--payload", payloadPath, "--requests", "1", "--interval", "1s", "--dry-run"],
             TestCancellation.Token);
 
         Assert.Equal(1, exitCode);
+    }
+
+    [Fact]
+    public async Task Should_AcceptDryRun_When_UrlAndPayloadUseEnvironmentPlaceholders()
+    {
+        var payloadPath = await WriteTempScenarioAsync("""{"amount": ${AMOUNT}}""");
+
+        Environment.SetEnvironmentVariable("AMOUNT", "5");
+        Environment.SetEnvironmentVariable("BASE_URL", "https://example.com");
+        try
+        {
+            var exitCode = await new StressorAppRunner(CreateIntegrationProvider()).RunAsync(
+                [
+                    "--url", "${BASE_URL}/orders",
+                    "--payload", payloadPath,
+                    "--requests", "1",
+                    "--interval", "1s",
+                    "--cycles", "1",
+                    "--dry-run"
+                ],
+                TestCancellation.Token);
+
+            Assert.Equal(0, exitCode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("AMOUNT", null);
+            Environment.SetEnvironmentVariable("BASE_URL", null);
+        }
     }
 }

@@ -347,6 +347,8 @@ Escapes: `$${` emits a literal `${`, and `{{{{` emits a literal `{{`. An untermi
 
 In JSON bodies, substituted values are JSON-escaped (quotes, backslashes, control characters) without adding extra surrounding quotes, so both `"token": "${TOKEN}"` and `"amount": ${AMOUNT}` remain valid JSON. After environment substitution, each payload variant must still be valid JSON.
 
+Built-in `{{name}}` placeholders must sit inside JSON strings in the payload file (for example `"sessionIndex": "{{sessionIndex}}"`). Unquoted built-ins are not substituted at load time and are rejected as invalid JSON.
+
 A referenced environment variable that is not set, or an unknown built-in name, is a validation error that names the variable or built-in. The process exits with code `1` and sends no requests; `--dry-run` reports the same error. Startup summary, `--dry-run` plan, and JSON reports show the URL and options as configured (placeholders unresolved). The dry-run plan lists referenced environment variable names and built-ins used, never their values. `--verbose` output prints the actual request body after substitution.
 
 Payload file paths, report paths, and headers file paths are not templated.

@@ -28,9 +28,10 @@ public sealed class StressTestTemplatePreparer
     public StressTestTemplatePlan Prepare(
         StressTestOptions options,
         IReadOnlyList<string> rawPayloads,
+        IReadOnlyList<string> payloadEnvironmentVariables,
         IEnvironmentVariableReader environment)
     {
-        var urlParsed = TemplateParser.Parse(options.Url.OriginalString);
+        var urlParsed = TemplateParser.Parse(options.Url);
         TemplateValidator.ValidateBuiltIns(urlParsed);
         var urlCompiled = TemplateCompiler.CompileEnvironment(urlParsed, environment, jsonEscapeReplacementValues: false);
         ValidateUrl(urlCompiled);
@@ -66,7 +67,8 @@ public sealed class StressTestTemplatePreparer
             urlParsed,
             options.Auth,
             options.Headers,
-            rawPayloads);
+            rawPayloads,
+            payloadEnvironmentVariables);
 
         return new StressTestTemplatePlan(urlCompiled, authCompiled, headerCompiled, payloadCompiled, references);
     }
@@ -98,23 +100,26 @@ public sealed class StressTestTemplatePreparer
         ParsedTemplate url,
         string? auth,
         IReadOnlyDictionary<string, string> headers,
-        IReadOnlyList<string> payloads)
+        IReadOnlyList<string> payloads,
+        IReadOnlyList<string> payloadEnvironmentVariables)
     {
         var env = new List<string>();
         var builtIns = new List<string>();
 
-        void Merge(ParsedTemplate parsed)
+        void MergeEnv(IEnumerable<string> names)
         {
-            var summary = TemplateReferenceCollector.Collect(parsed);
-            foreach (var name in summary.EnvironmentVariables)
+            foreach (var name in names)
             {
                 if (!env.Contains(name, StringComparer.Ordinal))
                 {
                     env.Add(name);
                 }
             }
+        }
 
-            foreach (var name in summary.BuiltIns)
+        void MergeBuiltIns(ParsedTemplate parsed)
+        {
+            foreach (var name in TemplateReferenceCollector.Collect(parsed).BuiltIns)
             {
                 if (!builtIns.Contains(name, StringComparer.Ordinal))
                 {
@@ -123,20 +128,27 @@ public sealed class StressTestTemplatePreparer
             }
         }
 
-        Merge(url);
+        MergeEnv(TemplateReferenceCollector.Collect(url).EnvironmentVariables);
+        MergeBuiltIns(url);
         if (!string.IsNullOrWhiteSpace(auth))
         {
-            Merge(TemplateParser.Parse(auth));
+            var authParsed = TemplateParser.Parse(auth);
+            MergeEnv(TemplateReferenceCollector.Collect(authParsed).EnvironmentVariables);
+            MergeBuiltIns(authParsed);
         }
 
         foreach (var value in headers.Values)
         {
-            Merge(TemplateParser.Parse(value));
+            var headerParsed = TemplateParser.Parse(value);
+            MergeEnv(TemplateReferenceCollector.Collect(headerParsed).EnvironmentVariables);
+            MergeBuiltIns(headerParsed);
         }
+
+        MergeEnv(payloadEnvironmentVariables);
 
         foreach (var payload in payloads)
         {
-            Merge(TemplateParser.Parse(payload));
+            MergeBuiltIns(TemplateParser.Parse(payload));
         }
 
         return new TemplateReferenceSummary(env, builtIns);

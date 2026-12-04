@@ -19,13 +19,9 @@ public static class StressTestOptionsValidator
     {
         var errors = new List<string>();
 
-        if (!options.Url.IsAbsoluteUri)
+        if (string.IsNullOrWhiteSpace(options.Url))
         {
-            errors.Add("URL must be absolute.");
-        }
-        else if (options.Url.Scheme is not "http" and not "https")
-        {
-            errors.Add("URL must use http or https.");
+            errors.Add("URL is required.");
         }
 
         if (string.IsNullOrWhiteSpace(options.PayloadFilePath))

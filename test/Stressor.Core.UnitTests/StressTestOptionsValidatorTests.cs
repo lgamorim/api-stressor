@@ -8,7 +8,7 @@ public class StressTestOptionsValidatorTests
         int batch = 1,
         TimeSpan? interval = null) =>
         new(
-            new Uri("https://example.com/api"),
+            "https://example.com/api",
             "payload.json",
             HttpMethod.Post,
             requests,
@@ -26,23 +26,23 @@ public class StressTestOptionsValidatorTests
     }
 
     [Fact]
-    public void Should_ReturnError_When_NonAbsoluteUrl()
+    public void Should_ReturnNoErrors_When_UrlContainsPlaceholders()
     {
-        var options = CreateValidOptions() with { Url = new Uri("/relative", UriKind.Relative) };
+        var options = CreateValidOptions() with { Url = "${BASE_URL}/orders" };
 
         var errors = StressTestOptionsValidator.Validate(options);
 
-        Assert.Contains(errors, e => e.Contains("absolute", StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(errors);
     }
 
     [Fact]
-    public void Should_ReturnError_When_NonHttpScheme()
+    public void Should_ReturnError_When_UrlEmpty()
     {
-        var options = CreateValidOptions() with { Url = new Uri("ftp://example.com") };
+        var options = CreateValidOptions() with { Url = "   " };
 
         var errors = StressTestOptionsValidator.Validate(options);
 
-        Assert.Contains(errors, e => e.Contains("http", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(errors, e => e.Contains("URL", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

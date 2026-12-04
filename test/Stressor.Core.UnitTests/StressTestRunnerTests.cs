@@ -74,7 +74,7 @@ public class StressTestRunnerTests
     public async Task Should_SkipWaitWhenLatencyExceedInterval_When_SlowRequest()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
@@ -136,7 +136,7 @@ public class StressTestRunnerTests
     public async Task Should_StopAfterInFlightRequest_When_CancelledMidCycle()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
@@ -207,7 +207,7 @@ public class StressTestRunnerTests
     public async Task Should_SendSamePayloadEveryRequest_When_SinglePayloadList()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "\"same\"" });
+            .Returns(JsonPayloadReadTestHelper.Result("\"same\""));
         ConfigureSuccessfulRequestForAnyPayload();
 
         var runner = CreateRunner();
@@ -514,7 +514,7 @@ public class StressTestRunnerTests
     public async Task Should_CallOnlyForCompletedRequests_When_VerboseFull_CancelledMidCycle()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
@@ -565,7 +565,7 @@ public class StressTestRunnerTests
     public async Task Should_StillDelayBetweenStart_When_FixedRate_SlowRequest()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
@@ -593,7 +593,7 @@ public class StressTestRunnerTests
     public async Task Should_StartSecondBeforeFirstComplete_When_FixedRate_OverlappingSend()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         var releaseFirst = new TaskCompletionSource<RequestOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondInvoked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -667,7 +667,7 @@ public class StressTestRunnerTests
     public async Task Should_StopSchedulingRemaining_When_FixedRate_CancelledMidSchedule()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
@@ -816,7 +816,7 @@ public class StressTestRunnerTests
     public async Task Should_PropagateException_When_PayloadFileNotFound()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns<Task<IReadOnlyList<string>>>(_ => throw new FileNotFoundException("Payload file not found: missing.json", "missing.json"));
+            .Returns<Task<JsonPayloadReadResult>>(_ => throw new FileNotFoundException("Payload file not found: missing.json", "missing.json"));
 
         var runner = CreateRunner();
 
@@ -828,7 +828,7 @@ public class StressTestRunnerTests
     public async Task Should_PropagateJsonPayloadValidationException_When_InvalidPayload()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns<Task<IReadOnlyList<string>>>(_ => throw new JsonPayloadValidationException("Payload file is empty or contains only whitespace."));
+            .Returns<Task<JsonPayloadReadResult>>(_ => throw new JsonPayloadValidationException("Payload file is empty or contains only whitespace."));
 
         var runner = CreateRunner();
 
@@ -856,7 +856,7 @@ public class StressTestRunnerTests
     public async Task Should_AllRequestsStartInParallel_When_Batch_SingleWave()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         var releaseFirst = new TaskCompletionSource<RequestOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondInvoked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -961,7 +961,7 @@ public class StressTestRunnerTests
     public async Task Should_SkipWaitWhenLatencyExceedInterval_When_Batch_SlowWave()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
@@ -1036,7 +1036,7 @@ public class StressTestRunnerTests
     public async Task Should_StopSchedulingRemainingWaves_When_Batch_CancelledMidCycle()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
@@ -1193,7 +1193,7 @@ public class StressTestRunnerTests
     public async Task Should_StopBeforeNextCycle_When_GentlePacing_CancelledDuringCycleGap()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
@@ -1219,7 +1219,7 @@ public class StressTestRunnerTests
     public async Task Should_NotWaitForCycleGap_When_GentlePacing_CancelledMidCycle()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         _httpClient.SendAsync(
                 Arg.Any<StressTestOptions>(),
@@ -1304,7 +1304,7 @@ public class StressTestRunnerTests
     public async Task Should_StopBeforeNextCycle_When_Batch_CancelledDuringCycleGap()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
@@ -1352,7 +1352,7 @@ public class StressTestRunnerTests
     public async Task Should_StopBeforeNextCycle_When_FixedRate_CancelledDuringCycleGap()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
@@ -1382,7 +1382,7 @@ public class StressTestRunnerTests
     private void ConfigureSuccessfulRequest()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         ConfigureSuccessfulRequestForAnyPayload();
     }
@@ -1406,7 +1406,7 @@ public class StressTestRunnerTests
     private void ConfigureMultiplePayloads(string[] payloads)
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(payloads);
+            .Returns(JsonPayloadReadTestHelper.Result(payloads));
 
         ConfigureSuccessfulRequestForAnyPayload();
     }
@@ -1456,7 +1456,7 @@ public class StressTestRunnerTests
     public async Task Should_SetWasCancelled_When_CancelledDuringDurationMode()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
@@ -1482,7 +1482,7 @@ public class StressTestRunnerTests
     public async Task Should_SetWasCancelled_When_GentlePacing_CancelledDuringPacingWait()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
@@ -1502,7 +1502,7 @@ public class StressTestRunnerTests
     public async Task Should_AwaitInFlightRequest_When_FixedRate_CancelledDuringPacingWait()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         var releaseFirst = new TaskCompletionSource<RequestOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -1554,7 +1554,7 @@ public class StressTestRunnerTests
     public async Task Should_SetWasCancelled_When_Batch_CancelledDuringWaveWait()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
@@ -1574,7 +1574,7 @@ public class StressTestRunnerTests
     public async Task Should_SetWasCancelled_When_GentlePacing_CancelledDuringCycleIntervalWait()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
@@ -1752,7 +1752,7 @@ public class StressTestRunnerTests
     public async Task Should_NotSendWarmupTraffic_When_DryRunEnabled()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(["{\"ok\":true}"]);
+            .Returns(JsonPayloadReadTestHelper.Result("{\"ok\":true}"));
         var runner = CreateRunner();
         var options = CreateOptions(dryRun: true) with { Warmup = TimeSpan.FromSeconds(30) };
 
@@ -1805,7 +1805,7 @@ public class StressTestRunnerTests
     public async Task Should_ReturnCancelledWithoutMeasured_When_CancelledDuringWarmup()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
@@ -1904,7 +1904,7 @@ public class StressTestRunnerTests
     public async Task Should_WriteDryRunPlanAndSkipHttp_When_DryRunEnabled()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(["{\"ok\":true}"]);
+            .Returns(JsonPayloadReadTestHelper.Result("{\"ok\":true}"));
         var runner = CreateRunner();
 
         await runner.RunAsync(CreateOptions(dryRun: true), TestCancellation.Token);
@@ -1925,7 +1925,7 @@ public class StressTestRunnerTests
     public async Task Should_NotWriteSessionStartOrComplete_When_DryRunEnabled()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(["{\"ok\":true}"]);
+            .Returns(JsonPayloadReadTestHelper.Result("{\"ok\":true}"));
         var runner = CreateRunner();
 
         await runner.RunAsync(CreateOptions(dryRun: true), TestCancellation.Token);
@@ -1952,7 +1952,7 @@ public class StressTestRunnerTests
     public async Task Should_PropagatePayloadError_When_DryRunAndMissingPayload()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns<Task<IReadOnlyList<string>>>(_ => throw new FileNotFoundException("Payload file not found: missing.json", "missing.json"));
+            .Returns<Task<JsonPayloadReadResult>>(_ => throw new FileNotFoundException("Payload file not found: missing.json", "missing.json"));
 
         var runner = CreateRunner();
 
@@ -1964,7 +1964,7 @@ public class StressTestRunnerTests
     public async Task Should_NotSetMeasuredElapsed_When_DryRunEnabled()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(["{}"]);
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
         var runner = CreateRunner();
 
         var report = await runner.RunAsync(CreateOptions(dryRun: true), TestCancellation.Token);
@@ -2079,7 +2079,7 @@ public class StressTestRunnerTests
     public async Task Should_ReportSessionThroughput_When_CancelledMidRun()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
         var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 2);
@@ -2098,7 +2098,7 @@ public class StressTestRunnerTests
     }
 
     private static StressTestOptions CreateOptions(int requests = 1, int cycles = 1, int intervalMs = 1000, VerboseMode verbose = VerboseMode.Off, LoadMode load = LoadMode.GentlePacing, int batch = 1, int cycleIntervalMs = 0, TimeSpan? duration = null, bool progress = false, bool dryRun = false) =>
-        new(new Uri("https://example.com"), "payload.json", HttpMethod.Post, requests, TimeSpan.FromMilliseconds(intervalMs), cycles, Verbose: verbose, Load: load, Batch: batch)
+        new("https://example.com", "payload.json", HttpMethod.Post, requests, TimeSpan.FromMilliseconds(intervalMs), cycles, Verbose: verbose, Load: load, Batch: batch)
         {
             CycleInterval = TimeSpan.FromMilliseconds(cycleIntervalMs),
             Duration = duration,
@@ -2116,7 +2116,7 @@ public class StressTestRunnerTests
     public async Task Should_SubstituteBuiltInSessionIndex_When_PayloadContainsTemplate()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{\"i\":{{sessionIndex}}}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{\"i\":\"{{sessionIndex}}\"}"));
         ConfigureSuccessfulRequestForAnyPayload();
         var runner = CreateRunner();
 
@@ -2124,7 +2124,7 @@ public class StressTestRunnerTests
 
         await _httpClient.Received(1).SendAsync(
             Arg.Any<StressTestOptions>(),
-            Arg.Is<ResolvedHttpRequest>(r => r.Body == "{\"i\":1}"),
+            Arg.Is<ResolvedHttpRequest>(r => r.Body == "{\"i\":\"1\"}"),
             Arg.Any<int>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
@@ -2134,7 +2134,7 @@ public class StressTestRunnerTests
     public async Task Should_CallTemplateRendererWithJsonEscapeForBody_When_SendingRequest()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{\"i\":{{sessionIndex}}}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{\"i\":{{sessionIndex}}}"));
         ConfigureSuccessfulRequestForAnyPayload();
         var templateRenderer = Substitute.For<IRequestTemplateRenderer>();
         templateRenderer.Render(
@@ -2173,13 +2173,13 @@ public class StressTestRunnerTests
     public async Task Should_SubstituteBuiltInOnUrlAuthAndHeader_When_NonBodySurfacesTemplated()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{}"));
         ConfigureSuccessfulRequestForAnyPayload();
         var environment = new FakeEnvironmentVariableReader(new Dictionary<string, string> { ["TOKEN"] = "secret" });
         var options = CreateOptions(requests: 1, cycles: 1)
             with
         {
-            Url = new Uri("https://example.com/cycles/{{cycle}}/requests/{{request}}", UriKind.Absolute),
+            Url = "https://example.com/cycles/{{cycle}}/requests/{{request}}",
             Auth = "Bearer ${TOKEN}",
             Headers = new Dictionary<string, string> { ["X-Session"] = "idx-{{sessionIndex}}" }
         };
@@ -2202,7 +2202,7 @@ public class StressTestRunnerTests
     public async Task Should_SubstituteBuiltInDuringWarmupOnFixedRate_When_WarmupConfigured()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{\"n\":{{sessionIndex}},\"c\":{{cycle}},\"r\":{{request}}}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{\"n\":{{sessionIndex}},\"c\":{{cycle}},\"r\":{{request}}}"));
         ConfigureSuccessfulRequestForAnyPayload();
         var advancingTime = new AdvancingTimeProvider();
         var runner = CreateRunner(advancingTime);
@@ -2225,10 +2225,26 @@ public class StressTestRunnerTests
     }
 
     [Fact]
+    public async Task Should_IncludePayloadEnvironmentNamesInDryRunPlan_When_ReaderReportsReferences()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(JsonPayloadReadTestHelper.Result(new[] { "{\"amount\":5}" }, new[] { "AMOUNT" }));
+        var runner = CreateRunner();
+
+        await runner.RunAsync(CreateOptions(dryRun: true), TestCancellation.Token);
+
+        _reporter.Received(1).WriteDryRunPlan(
+            Arg.Any<StressTestOptions>(),
+            1,
+            Arg.Is<TemplateReferenceSummary>(references =>
+                references.EnvironmentVariables.Contains("AMOUNT")));
+    }
+
+    [Fact]
     public async Task Should_ThrowTemplateValidationException_When_EnvironmentVariableMissing()
     {
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { "{\"t\":\"${MISSING}\"}" });
+            .Returns(JsonPayloadReadTestHelper.Result("{\"t\":\"${MISSING}\"}"));
         var runner = CreateRunnerWithEnvironment(new FakeEnvironmentVariableReader());
 
         await Assert.ThrowsAsync<TemplateValidationException>(() =>

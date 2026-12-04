@@ -39,8 +39,12 @@ public sealed class StressTestRunner : IStressTestRunner
             throw new ArgumentException(string.Join(" ", validationErrors));
         }
 
-        var rawPayloads = await _payloadReader.ReadAsync(options.PayloadFilePath, cancellationToken).ConfigureAwait(false);
-        var templatePlan = _templatePreparer.Prepare(options, rawPayloads, _environment);
+        var payloadRead = await _payloadReader.ReadAsync(options.PayloadFilePath, cancellationToken).ConfigureAwait(false);
+        var templatePlan = _templatePreparer.Prepare(
+            options,
+            payloadRead.Payloads,
+            payloadRead.EnvironmentVariableNames,
+            _environment);
 
         if (options.DryRun)
         {

@@ -32,7 +32,7 @@ public class ConsoleSessionReporterTests
         var writer = new StringWriter(CultureInfo.InvariantCulture);
         var reporter = new ConsoleSessionReporter(writer);
         var options = new StressTestOptions(
-            new Uri("https://example.com/api"),
+            "https://example.com/api",
             "payload.json",
             HttpMethod.Post,
             2,
@@ -181,7 +181,7 @@ public class ConsoleSessionReporterTests
         var writer = new StringWriter(CultureInfo.InvariantCulture);
         var reporter = new ConsoleSessionReporter(writer);
         var options = new StressTestOptions(
-            new Uri("https://example.com/api"),
+            "https://example.com/api",
             "payload.json",
             HttpMethod.Post,
             150,
@@ -762,6 +762,22 @@ public class ConsoleSessionReporterTests
     }
 
     [Fact]
+    public void Should_ListPayloadEnvironmentNamesWithoutValues_When_WriteDryRunPlanWithReferences()
+    {
+        var writer = new StringWriter(CultureInfo.InvariantCulture);
+        var reporter = new ConsoleSessionReporter(writer);
+        var options = CreateOptions();
+        var references = new TemplateReferenceSummary(["AMOUNT", "TOKEN"], ["sessionIndex"]);
+
+        reporter.WriteDryRunPlan(options, 1, references);
+
+        var output = writer.ToString();
+        Assert.Contains("AMOUNT", output, StringComparison.Ordinal);
+        Assert.Contains("TOKEN", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Environment values", output, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Should_PrintTemplateReferenceNames_When_WriteDryRunPlanWithReferences()
     {
         var writer = new StringWriter(CultureInfo.InvariantCulture);
@@ -832,5 +848,5 @@ public class ConsoleSessionReporterTests
     }
 
     private static StressTestOptions CreateOptions() =>
-        new(new Uri("https://example.com"), "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
+        new("https://example.com", "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
 }

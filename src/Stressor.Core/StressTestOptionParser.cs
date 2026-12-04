@@ -40,12 +40,6 @@ public static class StressTestOptionParser
             return (null, errors);
         }
 
-        if (!Uri.TryCreate(values.Url, UriKind.Absolute, out var uri))
-        {
-            errors.Add("URL must be absolute.");
-            return (null, errors);
-        }
-
         if (!TryParseLoadMode(values.Load, out var loadMode))
         {
             errors.Add("Load must be gentle-pacing, fixed-rate, or batch.");
@@ -101,7 +95,7 @@ public static class StressTestOptionParser
         }
 
         var options = new StressTestOptions(
-            uri,
+            values.Url!,
             values.Payload!,
             new HttpMethod(values.Method),
             values.Requests!.Value,

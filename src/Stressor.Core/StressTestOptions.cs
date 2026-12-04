@@ -2,7 +2,7 @@ namespace Stressor.Core;
 
 /// <summary>Configuration for a single stress-test session.</summary>
 public sealed record StressTestOptions(
-    Uri Url,
+    string Url,
     string PayloadFilePath,
     HttpMethod Method,
     int RequestsPerInterval,

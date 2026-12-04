@@ -4,5 +4,5 @@ namespace Stressor.Core;
 public interface IJsonPayloadReader
 {
     /// <summary>Reads payloads from a JSON file (single body or multi-payload envelope).</summary>
-    Task<IReadOnlyList<string>> ReadAsync(string filePath, CancellationToken cancellationToken = default);
+    Task<JsonPayloadReadResult> ReadAsync(string filePath, CancellationToken cancellationToken = default);
 }

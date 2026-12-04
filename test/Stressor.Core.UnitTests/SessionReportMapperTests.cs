@@ -177,5 +177,5 @@ public class SessionReportMapperTests
     }
 
     private static StressTestOptions CreateOptions() =>
-        new(new Uri("https://example.com/api"), "payload.json", HttpMethod.Post, 2, TimeSpan.FromSeconds(1), 1);
+        new("https://example.com/api", "payload.json", HttpMethod.Post, 2, TimeSpan.FromSeconds(1), 1);
 }

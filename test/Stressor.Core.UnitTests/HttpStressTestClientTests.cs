@@ -16,7 +16,7 @@ public class HttpStressTestClientTests
         var client = CreateClient(handler);
         var options = CreateOptions(new HttpMethod(methodName));
 
-        var resolved = TestResolvedHttpRequest.FromBody("{\"a\":1}", url: options.Url);
+        var resolved = TestResolvedHttpRequest.FromBody("{\"a\":1}", url: new Uri(options.Url));
         var outcome = await client.SendAsync(options, resolved, 1, 1, TestCancellation.Token);
 
         Assert.True(outcome.IsSuccess);
@@ -25,7 +25,7 @@ public class HttpStressTestClientTests
         Assert.NotNull(request.Content.Headers.ContentType);
         Assert.Equal("application/json", request.Content.Headers.ContentType.MediaType);
         Assert.Equal("{\"a\":1}", Assert.Single(handler.RequestBodies));
-        Assert.Equal(options.Url, request.RequestUri);
+        Assert.Equal(new Uri(options.Url), request.RequestUri);
         Assert.Equal(methodName, request.Method.Method);
     }
 
@@ -495,5 +495,5 @@ public class HttpStressTestClientTests
     }
 
     private static StressTestOptions CreateOptions(HttpMethod method) =>
-        new(new Uri("https://example.com/api"), "payload.json", method, 1, TimeSpan.FromSeconds(1), 1);
+        new("https://example.com/api", "payload.json", method, 1, TimeSpan.FromSeconds(1), 1);
 }

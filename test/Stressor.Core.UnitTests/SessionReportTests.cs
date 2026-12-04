@@ -3,7 +3,7 @@ namespace Stressor.Core.UnitTests;
 public class SessionReportTests
 {
     private static StressTestOptions CreateOptions() =>
-        new(new Uri("https://example.com"), "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
+        new("https://example.com", "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
 
     [Fact]
     public void Should_HaveZeroCounts_When_EmptyOutcomeList()
@@ -96,7 +96,7 @@ public class SessionReportTests
     public void Should_SumPerCycleWaves_When_SessionBatchWavesPerSecond()
     {
         var options = new StressTestOptions(
-            new Uri("https://example.com"),
+            "https://example.com",
             "payload.json",
             HttpMethod.Post,
             20,

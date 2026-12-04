@@ -2,14 +2,15 @@ namespace Stressor.Core.UnitTests;
 
 public class JsonPayloadReaderTests
 {
-    private readonly JsonPayloadReader _reader = new();
+    private readonly JsonPayloadReader _reader = new(new FakeEnvironmentVariableReader());
 
     [Fact]
     public async Task Should_ReturnSingleItemList_When_ValidJsonObject()
     {
         var path = await WriteTempFileAsync("{\"name\":\"test\"}");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal("{\"name\":\"test\"}", payloads[0]);
@@ -20,7 +21,8 @@ public class JsonPayloadReaderTests
     {
         var path = await WriteTempFileAsync("[1,2,3]");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal("[1,2,3]", payloads[0]);
@@ -32,7 +34,8 @@ public class JsonPayloadReaderTests
         var json = "{\"items\":[{\"id\":1},{\"id\":2}],\"meta\":{\"count\":2}}";
         var path = await WriteTempFileAsync(json);
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal(json, payloads[0]);
@@ -43,7 +46,8 @@ public class JsonPayloadReaderTests
     {
         var path = await WriteTempFileAsync("\"hello\"");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal("\"hello\"", payloads[0]);
@@ -54,7 +58,8 @@ public class JsonPayloadReaderTests
     {
         var path = await WriteTempFileAsync("null");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal("null", payloads[0]);
@@ -65,7 +70,8 @@ public class JsonPayloadReaderTests
     {
         var path = await WriteTempFileAsync("{}");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal("{}", payloads[0]);
@@ -77,7 +83,8 @@ public class JsonPayloadReaderTests
         var json = "{\"orderId\":1,\"payloads\":[1,2]}";
         var path = await WriteTempFileAsync(json);
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal(json, payloads[0]);
@@ -89,7 +96,8 @@ public class JsonPayloadReaderTests
         var json = "{\"Payloads\":[{\"id\":1}]}";
         var path = await WriteTempFileAsync(json);
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal(json, payloads[0]);
@@ -101,7 +109,8 @@ public class JsonPayloadReaderTests
         var json = "{\"payloads\":[{\"id\":1}],\"extra\":1}";
         var path = await WriteTempFileAsync(json);
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal(json, payloads[0]);
@@ -113,7 +122,8 @@ public class JsonPayloadReaderTests
         var json = "{\n  \"name\": \"test\"\n}";
         var path = await WriteTempFileAsync(json);
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal(json, payloads[0]);
@@ -124,7 +134,8 @@ public class JsonPayloadReaderTests
     {
         var path = await WriteTempFileAsync("{\"payloads\":[{\"id\":1},{\"id\":2}]}");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Equal(2, payloads.Count);
         Assert.Equal("{\"id\":1}", payloads[0]);
@@ -136,7 +147,8 @@ public class JsonPayloadReaderTests
     {
         var path = await WriteTempFileAsync("{\"payloads\":[{\"id\":1}]}");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal("{\"id\":1}", payloads[0]);
@@ -147,7 +159,8 @@ public class JsonPayloadReaderTests
     {
         var path = await WriteTempFileAsync("{\"payloads\":[{\"id\":1},[1,2],\"text\",42,null]}");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Equal(5, payloads.Count);
         Assert.Equal("{\"id\":1}", payloads[0]);
@@ -162,7 +175,8 @@ public class JsonPayloadReaderTests
     {
         var path = await WriteTempFileAsync("{\"payloads\":[[1,2]]}");
 
-        var payloads = await _reader.ReadAsync(path, TestCancellation.Token);
+        var readResult = await _reader.ReadAsync(path, TestCancellation.Token);
+        var payloads = readResult.Payloads;
 
         Assert.Single(payloads);
         Assert.Equal("[1,2]", payloads[0]);
@@ -237,6 +251,18 @@ public class JsonPayloadReaderTests
         var exception = await Assert.ThrowsAsync<JsonPayloadValidationException>(() => _reader.ReadAsync(path, TestCancellation.Token));
 
         Assert.Equal("The payloads property must be a JSON array.", exception.Message);
+    }
+
+    [Fact]
+    public async Task Should_SubstituteUnquotedEnvironmentNumber_When_ReadingFromDisk()
+    {
+        var reader = new JsonPayloadReader(new FakeEnvironmentVariableReader(new Dictionary<string, string> { ["AMOUNT"] = "5" }));
+        var path = await WriteTempFileAsync("""{"amount": ${AMOUNT}}""");
+
+        var readResult = await reader.ReadAsync(path, TestCancellation.Token);
+
+        Assert.Equal("""{"amount": 5}""", readResult.Payloads[0]);
+        Assert.Contains("AMOUNT", readResult.EnvironmentVariableNames);
     }
 
     private static async Task<string> WriteTempFileAsync(string content)

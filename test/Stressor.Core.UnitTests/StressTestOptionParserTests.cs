@@ -87,7 +87,7 @@ public class StressTestOptionParserTests
 
         Assert.NotNull(options);
         Assert.Empty(errors);
-        Assert.Equal(new Uri("https://example.com/api"), options.Url);
+        Assert.Equal("https://example.com/api", options.Url);
         Assert.Equal("payload.json", options.PayloadFilePath);
         Assert.Equal(10, options.RequestsPerInterval);
     }

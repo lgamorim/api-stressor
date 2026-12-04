@@ -76,7 +76,7 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
 
     private void WriteConfigurationSummary(StressTestOptions options)
     {
-        _output.WriteLine($"  URL:      {options.Url.ToString()}");
+        _output.WriteLine($"  URL:      {options.Url}");
         _output.WriteLine($"  Method:   {options.Method.Method}");
 
         if (!string.IsNullOrWhiteSpace(options.Auth))
