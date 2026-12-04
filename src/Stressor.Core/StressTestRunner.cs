@@ -125,7 +125,12 @@ public sealed class StressTestRunner : IStressTestRunner
                     var waitTime = nextRequestStart.Value - elapsed;
                     if (waitTime > TimeSpan.Zero)
                     {
-                        await Task.Delay(waitTime, _timeProvider, cancellationToken).ConfigureAwait(false);
+                        if (!await DelayUnlessCancelledAsync(waitTime, cancellationToken).ConfigureAwait(false))
+                        {
+                            wasCancelled = true;
+                            break;
+                        }
+
                         elapsed += waitTime;
                     }
                 }
@@ -183,7 +188,12 @@ public sealed class StressTestRunner : IStressTestRunner
                     break;
                 }
 
-                await Task.Delay(options.CycleInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
+                if (!await DelayUnlessCancelledAsync(options.CycleInterval, cancellationToken).ConfigureAwait(false))
+                {
+                    wasCancelled = true;
+                    break;
+                }
+
                 elapsed += options.CycleInterval;
                 nextRequestStart = null;
             }
@@ -257,7 +267,12 @@ public sealed class StressTestRunner : IStressTestRunner
             var waitTime = scheduledAt - elapsed;
             if (waitTime > TimeSpan.Zero)
             {
-                await Task.Delay(waitTime, _timeProvider, cancellationToken).ConfigureAwait(false);
+                if (!await DelayUnlessCancelledAsync(waitTime, cancellationToken).ConfigureAwait(false))
+                {
+                    wasCancelled = true;
+                    break;
+                }
+
                 elapsed += waitTime;
             }
             else
@@ -399,7 +414,12 @@ public sealed class StressTestRunner : IStressTestRunner
                     var waitTime = nextWaveStart.Value - elapsed;
                     if (waitTime > TimeSpan.Zero)
                     {
-                        await Task.Delay(waitTime, _timeProvider, cancellationToken).ConfigureAwait(false);
+                        if (!await DelayUnlessCancelledAsync(waitTime, cancellationToken).ConfigureAwait(false))
+                        {
+                            wasCancelled = true;
+                            break;
+                        }
+
                         elapsed += waitTime;
                     }
                 }
@@ -471,7 +491,12 @@ public sealed class StressTestRunner : IStressTestRunner
                     break;
                 }
 
-                await Task.Delay(options.CycleInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
+                if (!await DelayUnlessCancelledAsync(options.CycleInterval, cancellationToken).ConfigureAwait(false))
+                {
+                    wasCancelled = true;
+                    break;
+                }
+
                 elapsed += options.CycleInterval;
                 nextWaveStart = null;
             }
@@ -559,6 +584,19 @@ public sealed class StressTestRunner : IStressTestRunner
             options.Load,
             options.Batch,
             completedWaves);
+    }
+
+    private async Task<bool> DelayUnlessCancelledAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(delay, _timeProvider, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
     }
 
     private bool ShouldStartCycle(int cycle, DateTimeOffset phaseStart, StressTestOptions options, bool isWarmup)

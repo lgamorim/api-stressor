@@ -1459,12 +1459,12 @@ public class StressTestRunnerTests
             .Returns(new[] { "{}" });
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
-        var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
+        var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
 
         ConfigureSuccessfulRequestForAnyPayload();
 
         var runner = CreateRunner(cancellingTimeProvider);
-        var options = CreateOptions(requests: 1, cycles: 1, cycleIntervalMs: 5000, duration: TimeSpan.FromHours(1));
+        var options = CreateOptions(requests: 3, cycles: 1, duration: TimeSpan.FromHours(1));
 
         var report = await runner.RunAsync(options, cts.Token);
 
@@ -1476,6 +1476,118 @@ public class StressTestRunnerTests
             Arg.Is<int>(cycle => cycle == 1),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_SetWasCancelled_When_GentlePacing_CancelledDuringPacingWait()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{}" });
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
+        var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
+
+        ConfigureSuccessfulRequestForAnyPayload();
+
+        var runner = CreateRunner(cancellingTimeProvider);
+        var options = CreateOptions(requests: 3, cycles: 1);
+
+        var report = await runner.RunAsync(options, cts.Token);
+
+        Assert.Equal(1, report.TotalRequests);
+        Assert.True(report.WasCancelled);
+    }
+
+    [Fact]
+    public async Task Should_AwaitInFlightRequest_When_FixedRate_CancelledDuringPacingWait()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{}" });
+
+        var releaseFirst = new TaskCompletionSource<RequestOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _httpClient.SendAsync(
+                Arg.Any<StressTestOptions>(),
+                Arg.Any<ResolvedHttpRequest>(),
+                Arg.Any<int>(),
+                Arg.Is<int>(n => n == 1),
+                Arg.Any<CancellationToken>())
+            .Returns(releaseFirst.Task);
+
+        _httpClient.SendAsync(
+                Arg.Any<StressTestOptions>(),
+                Arg.Any<ResolvedHttpRequest>(),
+                Arg.Any<int>(),
+                Arg.Is<int>(n => n == 2),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new RequestOutcome(1, 2, true, false, 200, TimeSpan.Zero, null)));
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
+        var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
+
+        var runner = CreateRunner(cancellingTimeProvider);
+        var options = CreateOptions(requests: 2, cycles: 1, load: LoadMode.FixedRate);
+
+        var runTask = runner.RunAsync(options, cts.Token);
+
+        releaseFirst.SetResult(new RequestOutcome(1, 1, true, false, 200, TimeSpan.Zero, null));
+
+        var report = await runTask;
+
+        Assert.True(report.WasCancelled);
+        Assert.Equal(1, report.TotalRequests);
+        await _httpClient.Received(1).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Any<ResolvedHttpRequest>(),
+            Arg.Any<int>(),
+            Arg.Is<int>(n => n == 1),
+            Arg.Any<CancellationToken>());
+        await _httpClient.DidNotReceive().SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Any<ResolvedHttpRequest>(),
+            Arg.Any<int>(),
+            Arg.Is<int>(n => n == 2),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_SetWasCancelled_When_Batch_CancelledDuringWaveWait()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{}" });
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
+        var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
+
+        ConfigureSuccessfulRequestForAnyPayload();
+
+        var runner = CreateRunner(cancellingTimeProvider);
+        var options = CreateOptions(requests: 4, cycles: 1, load: LoadMode.Batch, batch: 2, intervalMs: 1000);
+
+        var report = await runner.RunAsync(options, cts.Token);
+
+        Assert.Equal(2, report.TotalRequests);
+        Assert.True(report.WasCancelled);
+    }
+
+    [Fact]
+    public async Task Should_SetWasCancelled_When_GentlePacing_CancelledDuringCycleIntervalWait()
+    {
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{}" });
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
+        var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
+
+        ConfigureSuccessfulRequestForAnyPayload();
+
+        var runner = CreateRunner(cancellingTimeProvider);
+        var options = CreateOptions(requests: 1, cycles: 2, cycleIntervalMs: 5000);
+
+        var report = await runner.RunAsync(options, cts.Token);
+
+        Assert.Equal(1, report.TotalRequests);
+        Assert.True(report.WasCancelled);
     }
 
     [Fact]
@@ -1692,17 +1804,22 @@ public class StressTestRunnerTests
     [Fact]
     public async Task Should_ReturnCancelledWithoutMeasured_When_CancelledDuringWarmup()
     {
-        ConfigureSuccessfulRequest();
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{}" });
 
-        var runner = CreateRunner();
-        var options = CreateOptions(cycles: 2) with { Warmup = TimeSpan.FromSeconds(30) };
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
+        var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
+
+        ConfigureSuccessfulRequestForAnyPayload();
+
+        var runner = CreateRunner(cancellingTimeProvider);
+        var options = CreateOptions(requests: 3, cycles: 2) with { Warmup = TimeSpan.FromSeconds(30) };
 
         var report = await runner.RunAsync(options, cts.Token);
 
         Assert.True(report.WasCancelled);
         Assert.Empty(report.Outcomes);
+        Assert.NotNull(report.WarmupSummary);
         _reporter.DidNotReceive().WriteSessionStart(Arg.Any<StressTestOptions>());
     }
 
@@ -1961,10 +2078,13 @@ public class StressTestRunnerTests
     [Fact]
     public async Task Should_ReportSessionThroughput_When_CancelledMidRun()
     {
-        ConfigureSuccessfulRequest();
-        using var cts = new CancellationTokenSource();
-        var cancellingTimeProvider = new CancellingAfterFirstDelayTimeProvider(cts);
-        cts.Cancel();
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { "{}" });
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
+        var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 2);
+
+        ConfigureSuccessfulRequestForAnyPayload();
 
         var runner = CreateRunner(cancellingTimeProvider);
         var options = CreateOptions(requests: 10, cycles: 5, intervalMs: 1000);
@@ -1972,6 +2092,7 @@ public class StressTestRunnerTests
         var report = await runner.RunAsync(options, cts.Token);
 
         Assert.True(report.WasCancelled);
+        Assert.Equal(2, report.TotalRequests);
         Assert.NotNull(report.MeasuredElapsed);
         Assert.NotNull(report.RequestsPerSecond);
     }

@@ -511,7 +511,7 @@ public sealed class StressorAppRunner
                         options.ReportFilePath,
                         exitCode,
                         StressorAppHelp.GetAppVersion(),
-                        cancellationToken).ConfigureAwait(false);
+                        CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {

@@ -109,6 +109,43 @@ public class StressorAppRunnerTests
     }
 
     [Fact]
+    public async Task Should_WriteReportWithNonCancelledToken_When_SessionCancelled()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var options = CreateOptions() with { ReportFilePath = "report.json" };
+        var report = new SessionReport(options, [], true);
+
+        var stressTestRunner = Substitute.For<IStressTestRunner>();
+        stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>()).Returns(report);
+
+        var reportWriter = Substitute.For<IJsonSessionReportWriter>();
+        reportWriter.WriteAsync(
+                Arg.Any<SessionReport>(),
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+
+        var services = new ServiceCollection();
+        services.AddSingleton(stressTestRunner);
+        services.AddSingleton(reportWriter);
+        var provider = services.BuildServiceProvider();
+
+        var exitCode = await StressorAppRunner.ExecuteAsync(options, cts.Token, provider);
+
+        Assert.Equal(2, exitCode);
+        await reportWriter.Received(1).WriteAsync(
+            Arg.Any<SessionReport>(),
+            Arg.Is<string>(path => path == "report.json"),
+            2,
+            Arg.Any<string>(),
+            Arg.Is<CancellationToken>(token => !token.IsCancellationRequested));
+    }
+
+    [Fact]
     public async Task Should_ReturnExitCodeOne_When_FailedRequests()
     {
         var stressTestRunner = Substitute.For<IStressTestRunner>();
