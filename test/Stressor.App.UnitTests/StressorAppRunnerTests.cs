@@ -275,7 +275,7 @@ public class StressorAppRunnerTests
             var exitCode = await new StressorAppRunner(CreateProvider()).RunAsync(["--version"], TestCancellation.Token);
 
             Assert.Equal(0, exitCode);
-            Assert.Contains("1.0.0-beta", writer.ToString(), StringComparison.Ordinal);
+            Assert.Contains("1.0.0-beta.2", writer.ToString(), StringComparison.Ordinal);
         }
         finally
         {
