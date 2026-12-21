@@ -120,7 +120,7 @@ When running the built executable:
 
 ### Scenario config file
 
-Use `--config` to load settings from a JSON file instead of repeating long command lines. CLI flags override values from the config file only when you explicitly pass them.
+Use `--config` to load settings from a JSON file instead of repeating long command lines. CLI flags override values from the config file only when you explicitly pass them, including replacing `cycles` with `--duration` or `duration` with `--cycles` when the two are mutually exclusive.
 
 Example `scenario.json`:
 

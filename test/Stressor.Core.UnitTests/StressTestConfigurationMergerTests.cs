@@ -262,4 +262,79 @@ public class StressTestConfigurationMergerTests
         Assert.True(merged.DryRun);
         Assert.True(merged.DryRunSpecified);
     }
+
+    [Fact]
+    public void Should_UseDurationMode_When_ConfigCyclesAndCliDuration()
+    {
+        var document = new StressTestScenarioDocument
+        {
+            Url = "https://example.com",
+            Payload = "./payload.json",
+            Requests = 10,
+            Interval = "1s",
+            Cycles = 60
+        };
+
+        var cli = new StressTestCliOverrides
+        {
+            SpecifiedOptions = new HashSet<string> { StressTestConfigurationOptionNames.Duration },
+            Duration = "5m"
+        };
+
+        var merged = StressTestConfigurationMerger.Merge(document, null, cli);
+        var (options, errors) = StressTestOptionParser.TryCreateOptions(merged);
+
+        Assert.Empty(errors);
+        Assert.NotNull(options);
+        Assert.True(options.IsDurationLimited);
+        Assert.Equal(TimeSpan.FromMinutes(5), options.Duration);
+    }
+
+    [Fact]
+    public void Should_UseCycleMode_When_ConfigDurationAndCliCycles()
+    {
+        var document = new StressTestScenarioDocument
+        {
+            Url = "https://example.com",
+            Payload = "./payload.json",
+            Requests = 10,
+            Interval = "1s",
+            Duration = "5m"
+        };
+
+        var cli = new StressTestCliOverrides
+        {
+            SpecifiedOptions = new HashSet<string> { StressTestConfigurationOptionNames.Cycles },
+            Cycles = 42
+        };
+
+        var merged = StressTestConfigurationMerger.Merge(document, null, cli);
+        var (options, errors) = StressTestOptionParser.TryCreateOptions(merged);
+
+        Assert.Empty(errors);
+        Assert.NotNull(options);
+        Assert.False(options.IsDurationLimited);
+        Assert.Equal(42, options.Cycles);
+    }
+
+    [Fact]
+    public void Should_ReturnDurationCyclesConflict_When_BothInConfig()
+    {
+        var document = new StressTestScenarioDocument
+        {
+            Url = "https://example.com",
+            Payload = "./payload.json",
+            Requests = 10,
+            Interval = "1s",
+            Cycles = 60,
+            Duration = "5m"
+        };
+
+        var merged = StressTestConfigurationMerger.Merge(document, null, new StressTestCliOverrides());
+        var (options, errors) = StressTestOptionParser.TryCreateOptions(merged);
+
+        Assert.Null(options);
+        Assert.Contains(errors, e => e.Contains("duration", StringComparison.OrdinalIgnoreCase)
+            && e.Contains("cycles", StringComparison.OrdinalIgnoreCase));
+    }
 }

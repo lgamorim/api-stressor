@@ -74,21 +74,36 @@ public static class StressTestConfigurationMerger
             values = values with { Interval = cli.Interval };
         }
 
-        if (cli.IsSpecified(StressTestConfigurationOptionNames.Cycles) && cli.Cycles is not null)
+        var cliCyclesSpecified = cli.IsSpecified(StressTestConfigurationOptionNames.Cycles) && cli.Cycles is not null;
+        var cliDurationSpecified = cli.IsSpecified(StressTestConfigurationOptionNames.Duration) && cli.Duration is not null;
+
+        if (cliCyclesSpecified && cliDurationSpecified && cli.Cycles is { } cliCyclesValue)
         {
             values = values with
             {
-                Cycles = cli.Cycles.Value,
-                CyclesSpecified = true
+                Cycles = cliCyclesValue,
+                CyclesSpecified = true,
+                Duration = cli.Duration,
+                DurationSpecified = true
             };
         }
-
-        if (cli.IsSpecified(StressTestConfigurationOptionNames.Duration) && cli.Duration is not null)
+        else if (cliCyclesSpecified && cli.Cycles is { } cyclesOverride)
+        {
+            values = values with
+            {
+                Cycles = cyclesOverride,
+                CyclesSpecified = true,
+                Duration = null,
+                DurationSpecified = false
+            };
+        }
+        else if (cliDurationSpecified)
         {
             values = values with
             {
                 Duration = cli.Duration,
-                DurationSpecified = true
+                DurationSpecified = true,
+                CyclesSpecified = false
             };
         }
 
