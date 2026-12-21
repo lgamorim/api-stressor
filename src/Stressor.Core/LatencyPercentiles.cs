@@ -18,8 +18,14 @@ public static class LatencyPercentiles
             return null;
         }
 
+        if (percentile is < 0 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(percentile), percentile, "Percentile must be in the range 0–100.");
+        }
+
         var sorted = latencies.OrderBy(l => l.Ticks).ToList();
         var rank = (int)Math.Ceiling(percentile / 100.0 * sorted.Count);
+        rank = Math.Max(1, rank);
         return sorted[rank - 1];
     }
 }
