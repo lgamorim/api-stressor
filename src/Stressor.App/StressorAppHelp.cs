@@ -49,14 +49,14 @@ public static class StressorAppHelp
         output.WriteLine("    --requests 10 --interval 1s --cycles 60");
         output.WriteLine();
         output.WriteLine("  Stressor.App -u https://api.example.com/orders -p ./payloads.json -m POST \\");
-        output.WriteLine("    -r 10 -i 1s -c 60 -a \"Bearer your-token-here\"");
+        output.WriteLine("    -r 10 -i 1s -c 60 -a 'Bearer ${API_TOKEN}'");
         output.WriteLine();
         output.WriteLine("  Stressor.App --config ./scenario.json");
         output.WriteLine();
         output.WriteLine("  Stressor.App --config ./scenario.json --cycles 10");
         output.WriteLine();
         output.WriteLine("  Stressor.App --url https://api.example.com/orders --payload ./payload.json \\");
-        output.WriteLine("    --requests 10 --interval 1s --header \"X-Api-Key: abc123\"");
+        output.WriteLine("    --requests 10 --interval 1s --header 'X-Api-Key: ${API_KEY}'");
         output.WriteLine();
         output.WriteLine("Scenario config file:");
         output.WriteLine("  Use --config to load settings from a JSON file with the same fields as the CLI options.");
@@ -134,7 +134,8 @@ public static class StressorAppHelp
         output.WriteLine();
         output.WriteLine("Authentication:");
         output.WriteLine("  Use --auth to send an Authorization header with each request.");
-        output.WriteLine("  Pass the full header value (for example: Bearer <token>).");
+        output.WriteLine("  Pass the full header value (for example: 'Bearer ${API_TOKEN}'); prefer placeholders over literals.");
+        output.WriteLine("  Literal tokens on the command line can appear in shell history and process listings.");
         output.WriteLine();
         output.WriteLine("Stopping:");
         output.WriteLine("  Press Ctrl+C to stop scheduling new waves; the in-flight wave completes before exit.");

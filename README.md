@@ -132,7 +132,7 @@ Example `scenario.json`:
   "requests": 10,
   "interval": "1s",
   "cycles": 60,
-  "auth": "Bearer your-token-here",
+  "auth": "Bearer ${API_TOKEN}",
   "headers": {
     "X-Tenant-Id": "acme",
     "Accept": "application/json"
@@ -175,10 +175,10 @@ For `POST`, `PUT`, and `PATCH`, the JSON payload file is sent as the request bod
 
 ### Authentication
 
-Use `--auth` when the API requires an `Authorization` header. Pass the full header value; the tool does not add a scheme for you.
+Use `--auth` when the API requires an `Authorization` header. Pass the full header value; the tool does not add a scheme for you. Prefer `${NAME}` placeholders (resolved at startup) over literal tokens on the command line—literal values can appear in shell history and process listings.
 
 ```powershell
---auth "Bearer your-token-here"
+--auth 'Bearer ${API_TOKEN}'
 ```
 
 If `--auth` is omitted, no authorization header is sent.
@@ -188,7 +188,7 @@ If `--auth` is omitted, no authorization header is sent.
 Send additional headers with `--header` (repeatable), `--headers` (JSON file), or a `headers` object in the scenario config.
 
 ```powershell
---header "X-Api-Key: abc123" `
+--header 'X-Api-Key: ${API_KEY}' `
 --headers ./extra-headers.json
 ```
 
@@ -442,7 +442,7 @@ This sends five bursts of 10 requests with a 30-second pause between each burst.
 dotnet run --project src/Stressor.App -- `
   --url https://api.example.com/orders `
   --payload ./payload.json `
-  --auth "Bearer your-token-here" `
+  --auth 'Bearer ${API_TOKEN}' `
   --method POST `
   --requests 10 `
   --interval 1s `

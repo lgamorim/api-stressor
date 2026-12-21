@@ -13,6 +13,10 @@ public class StressorAppHelpTests
         var help = writer.ToString();
 
         Assert.Contains("Examples:", help);
+        Assert.Contains("${API_TOKEN}", help);
+        Assert.Contains("${API_KEY}", help);
+        Assert.DoesNotContain("your-token-here", help);
+        Assert.DoesNotContain("abc123", help);
         Assert.Contains("--url", help);
         Assert.Contains("--payload", help);
         Assert.Contains("--requests", help);
