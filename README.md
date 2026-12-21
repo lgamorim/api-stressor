@@ -16,6 +16,12 @@ Download the latest release for your platform from [GitHub Releases](https://git
 | Windows x64 | `stressor-{version}-win-x64.zip` |
 | Linux x64 | `stressor-{version}-linux-x64.zip` |
 
+Each release also ships `SHA256SUMS` with SHA-256 digests for the platform zips. Verify a download before extracting, for example on Linux:
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
 Extract the zip and run the executable. Self-contained builds include the .NET runtime — you do not need the SDK installed on the target machine.
 
 ```powershell
