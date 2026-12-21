@@ -46,6 +46,15 @@ public class JsonHttpHeadersReaderTests
         Assert.Contains("empty", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void Should_Throw_When_KeysDifferOnlyByCase()
+    {
+        var ex = Assert.Throws<HttpHeadersValidationException>(() =>
+            JsonHttpHeadersReader.ParseJson("""{ "X-Api-Key": "a", "x-api-key": "b" }"""));
+
+        Assert.Contains("duplicate", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static async Task<string> WriteTempHeadersAsync(string content)
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");

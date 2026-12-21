@@ -5,11 +5,6 @@ using System.Text.Json;
 /// <summary>Reads HTTP headers from a JSON file.</summary>
 public sealed class JsonHttpHeadersReader : IHttpHeadersReader
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
-
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, string>> ReadAsync(string filePath, CancellationToken cancellationToken = default)
     {
@@ -27,17 +22,50 @@ public sealed class JsonHttpHeadersReader : IHttpHeadersReader
 
         try
         {
-            var headers = JsonSerializer.Deserialize<Dictionary<string, string>>(content, SerializerOptions);
-            if (headers is null || headers.Count == 0)
-            {
-                throw new HttpHeadersValidationException("Headers file does not contain a JSON object with header entries.");
-            }
-
-            return new Dictionary<string, string>(headers, StringComparer.OrdinalIgnoreCase);
+            return ParseJson(content);
         }
         catch (JsonException ex)
         {
             throw new HttpHeadersValidationException("Headers file does not contain valid JSON.", ex);
         }
+    }
+
+    internal static IReadOnlyDictionary<string, string> ParseJson(string content)
+    {
+        using var document = JsonDocument.Parse(content);
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            throw new HttpHeadersValidationException("Headers file does not contain a JSON object with header entries.");
+        }
+
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in document.RootElement.EnumerateObject())
+        {
+            if (property.Value.ValueKind != JsonValueKind.String)
+            {
+                throw new HttpHeadersValidationException(
+                    $"Header '{property.Name}' must have a string value.");
+            }
+
+            var headerValue = property.Value.GetString();
+            if (headerValue is null)
+            {
+                throw new HttpHeadersValidationException(
+                    $"Header '{property.Name}' must have a string value.");
+            }
+
+            if (!headers.TryAdd(property.Name, headerValue))
+            {
+                throw new HttpHeadersValidationException(
+                    $"Headers file contains duplicate header name '{property.Name}' (case-insensitive).");
+            }
+        }
+
+        if (headers.Count == 0)
+        {
+            throw new HttpHeadersValidationException("Headers file does not contain a JSON object with header entries.");
+        }
+
+        return headers;
     }
 }

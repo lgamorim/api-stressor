@@ -202,7 +202,13 @@ Headers file example (`extra-headers.json`):
 
 Merge precedence (lowest to highest): scenario `headers` → `--headers` file → each `--header` → `--auth` (which sets `Authorization` last).
 
-For body-bearing methods, a `Content-Type` header overrides the default `application/json` body type.
+Header names must be valid HTTP tokens. Values may use `${ENV}` and `{{built-in}}` placeholders; validation runs after substitution (with your environment and sample built-in values), the same way URLs are checked. Invalid names, values, or placements fail at startup with exit code `1`, including under `--dry-run`.
+
+- `Content-Type` must be a valid media type after substitution. On POST, PUT, and PATCH it overrides the default `application/json` body type.
+- For POST, PUT, and PATCH, content-related headers (`Content-Encoding`, `Content-Language`, `Content-Disposition`, `Content-Location`, `Content-MD5`, `Content-Range`, `Expires`, `Last-Modified`, `Allow`, and `Content-Type`) are sent on the request body, not as generic request headers.
+- For methods without a request body (GET, HEAD, DELETE, OPTIONS), any content-related header or `Content-Type` is rejected and names the header.
+- `Content-Length` cannot be set as a custom header.
+- A headers JSON file cannot list the same header twice with names that differ only in letter case.
 
 ### Expected status codes
 

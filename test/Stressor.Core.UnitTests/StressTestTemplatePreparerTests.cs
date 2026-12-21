@@ -82,6 +82,96 @@ public sealed class StressTestTemplatePreparerTests
             preparer.Prepare(options, ["{}"], [], new FakeEnvironmentVariableReader()));
     }
 
+    [Fact]
+    public void Should_ThrowTemplateValidationException_When_ContentTypeIsInvalidMediaType()
+    {
+        var options = CreateOptions() with
+        {
+            Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Content-Type"] = "json"
+            }
+        };
+        var preparer = new StressTestTemplatePreparer();
+
+        var ex = Assert.Throws<TemplateValidationException>(() =>
+            preparer.Prepare(options, ["{}"], [], new FakeEnvironmentVariableReader()));
+
+        Assert.Contains("Content-Type", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_ThrowTemplateValidationException_When_TemplatedContentTypeInvalidAfterSubstitution()
+    {
+        var options = CreateOptions() with
+        {
+            Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Content-Type"] = "${MIME}"
+            }
+        };
+        var preparer = new StressTestTemplatePreparer();
+        var environment = new FakeEnvironmentVariableReader(new Dictionary<string, string> { ["MIME"] = "json" });
+
+        var ex = Assert.Throws<TemplateValidationException>(() =>
+            preparer.Prepare(options, ["{}"], [], environment));
+
+        Assert.Contains("Content-Type", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_ThrowTemplateValidationException_When_ContentEncodingOnGet()
+    {
+        var options = CreateOptions() with
+        {
+            Method = HttpMethod.Get,
+            Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Content-Encoding"] = "gzip"
+            }
+        };
+        var preparer = new StressTestTemplatePreparer();
+
+        var ex = Assert.Throws<TemplateValidationException>(() =>
+            preparer.Prepare(options, ["{}"], [], new FakeEnvironmentVariableReader()));
+
+        Assert.Contains("Content-Encoding", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_ThrowTemplateValidationException_When_HeaderNameIsInvalid()
+    {
+        var options = CreateOptions() with
+        {
+            Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["X Bad Header"] = "value"
+            }
+        };
+        var preparer = new StressTestTemplatePreparer();
+
+        Assert.Throws<TemplateValidationException>(() =>
+            preparer.Prepare(options, ["{}"], [], new FakeEnvironmentVariableReader()));
+    }
+
+    [Fact]
+    public void Should_ThrowTemplateValidationException_When_ContentLengthConfigured()
+    {
+        var options = CreateOptions() with
+        {
+            Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Content-Length"] = "0"
+            }
+        };
+        var preparer = new StressTestTemplatePreparer();
+
+        var ex = Assert.Throws<TemplateValidationException>(() =>
+            preparer.Prepare(options, ["{}"], [], new FakeEnvironmentVariableReader()));
+
+        Assert.Contains("Content-Length", ex.Message, StringComparison.Ordinal);
+    }
+
     private static StressTestOptions CreateOptions() =>
         new("https://example.com", "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
 }

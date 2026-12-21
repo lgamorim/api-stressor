@@ -47,9 +47,12 @@ public sealed class StressTestTemplatePreparer
         var headerCompiled = new List<KeyValuePair<string, EnvCompiledTemplate>>();
         foreach (var (name, value) in options.Headers)
         {
+            HttpCustomHeaders.ValidateHeaderName(name);
             var headerParsed = TemplateParser.Parse(value);
             TemplateValidator.ValidateBuiltIns(headerParsed);
             var compiled = TemplateCompiler.CompileEnvironment(headerParsed, environment, jsonEscapeReplacementValues: false);
+            var rendered = _validationRenderer.Render(compiled, ValidationContext, jsonEscapeBuiltInValues: false);
+            HttpCustomHeaders.ValidateForMethod(options.Method, name, rendered);
             headerCompiled.Add(KeyValuePair.Create(name, compiled));
         }
 
