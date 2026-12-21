@@ -339,6 +339,66 @@ public class ConsoleSessionReporterTests
     }
 
     [Fact]
+    public void Should_WriteVerboseBlockInSingleWrite_When_Success()
+    {
+        var recordingWriter = new WriteRecordingTextWriter();
+        var reporter = new ConsoleSessionReporter(recordingWriter);
+        var outcome = new RequestOutcome(1, 2, true, false, 200, TimeSpan.FromMilliseconds(40), null, """{"id":123}""");
+
+        reporter.WriteVerboseRequest(1, 3, 2, 10, """{"foo":"bar"}""", 2, 30, 2, 4, outcome);
+
+        var expectedWriter = new StringWriter(CultureInfo.InvariantCulture);
+        new ConsoleSessionReporter(expectedWriter).WriteVerboseRequest(
+            1,
+            3,
+            2,
+            10,
+            """{"foo":"bar"}""",
+            2,
+            30,
+            2,
+            4,
+            outcome);
+
+        Assert.Single(recordingWriter.Writes);
+        Assert.Equal(expectedWriter.ToString(), recordingWriter.Writes[0]);
+    }
+
+    [Fact]
+    public void Should_WriteVerboseBlockInSingleWrite_When_HttpFailure()
+    {
+        var recordingWriter = new WriteRecordingTextWriter();
+        var reporter = new ConsoleSessionReporter(recordingWriter);
+        var outcome = new RequestOutcome(
+            1,
+            1,
+            false,
+            false,
+            503,
+            TimeSpan.FromMilliseconds(40),
+            "HTTP 503 Service Unavailable — detail: over capacity",
+            """{"detail":"over capacity"}""");
+
+        reporter.WriteVerboseRequest(1, 6, 47, 100, """{"orderId":47}""", 47, 600, 3, 8, outcome);
+
+        var expectedWriter = new StringWriter(CultureInfo.InvariantCulture);
+        new ConsoleSessionReporter(expectedWriter).WriteVerboseRequest(
+            1,
+            6,
+            47,
+            100,
+            """{"orderId":47}""",
+            47,
+            600,
+            3,
+            8,
+            outcome);
+
+        Assert.Single(recordingWriter.Writes);
+        Assert.Equal(expectedWriter.ToString(), recordingWriter.Writes[0]);
+    }
+
+    [Fact]
     public void Should_PrintHeaderPayloadResponseAndStatus_When_Success()
     {
         var writer = new StringWriter(CultureInfo.InvariantCulture);

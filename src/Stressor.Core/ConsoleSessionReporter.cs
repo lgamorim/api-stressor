@@ -1,10 +1,12 @@
 namespace Stressor.Core;
 
 using System.Globalization;
+using System.Text;
 
 /// <summary>Writes formatted stress-session output to a <see cref="TextWriter"/>.</summary>
 public sealed class ConsoleSessionReporter : IConsoleSessionReporter
 {
+    private readonly object _writeSync = new();
     private readonly TextWriter _output;
 
     /// <summary>Writes session output to standard output.</summary>
@@ -170,12 +172,12 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
             line += $"  {ThroughputFormatter.FormatWavesPerSecond(wavesPerSecond)}";
         }
 
-        _output.WriteLine(line);
+        WriteLineSynchronized(line);
     }
 
     /// <inheritdoc />
     public void WriteProgress(SessionProgressSnapshot snapshot) =>
-        _output.WriteLine(SessionProgressFormatter.Format(snapshot));
+        WriteLineSynchronized(SessionProgressFormatter.Format(snapshot));
 
     /// <inheritdoc />
     public void WriteVerboseRequest(
@@ -197,30 +199,48 @@ public sealed class ConsoleSessionReporter : IConsoleSessionReporter
             ? $"({sessionRequestIndex.ToString(CultureInfo.InvariantCulture)})"
             : $"({sessionRequestIndex.ToString(CultureInfo.InvariantCulture)}/{sessionTotalRequests.Value.ToString(CultureInfo.InvariantCulture)})";
 
-        _output.WriteLine(
+        var block = new StringBuilder();
+        block.AppendLine(
             $"{sessionLabel} Request {requestNumber.ToString(CultureInfo.InvariantCulture)}/{requestsPerInterval.ToString(CultureInfo.InvariantCulture)} ({cycleLabel}) payload {payloadIndex.ToString(CultureInfo.InvariantCulture)}/{payloadCount.ToString(CultureInfo.InvariantCulture)}");
 
         if (requestPayload is not null)
         {
-            _output.WriteLine(requestPayload);
+            block.AppendLine(requestPayload);
         }
 
         if (!string.IsNullOrEmpty(outcome.ResponseBody))
         {
-            _output.WriteLine(outcome.ResponseBody);
+            block.AppendLine(outcome.ResponseBody);
         }
 
         if (outcome is { IsSuccess: true, StatusCode: int statusCode })
         {
             var latencyMs = outcome.Latency.TotalMilliseconds.ToString("F0", CultureInfo.InvariantCulture);
-            _output.WriteLine($"{ConsoleStyling.FormatSuccessPrefix(_output)}HTTP {statusCode.ToString(CultureInfo.InvariantCulture)} {latencyMs}ms");
+            block.AppendLine($"{ConsoleStyling.FormatSuccessPrefix(_output)}HTTP {statusCode.ToString(CultureInfo.InvariantCulture)} {latencyMs}ms");
         }
         else if (outcome.ErrorMessage is not null)
         {
-            _output.WriteLine($"{ConsoleStyling.FormatErrorPrefix(_output)}{outcome.ErrorMessage}");
+            block.AppendLine($"{ConsoleStyling.FormatErrorPrefix(_output)}{outcome.ErrorMessage}");
         }
 
-        _output.WriteLine();
+        block.AppendLine();
+        WriteSynchronized(block.ToString());
+    }
+
+    private void WriteLineSynchronized(string line)
+    {
+        lock (_writeSync)
+        {
+            _output.WriteLine(line);
+        }
+    }
+
+    private void WriteSynchronized(string text)
+    {
+        lock (_writeSync)
+        {
+            _output.Write(text);
+        }
     }
 
     /// <inheritdoc />
