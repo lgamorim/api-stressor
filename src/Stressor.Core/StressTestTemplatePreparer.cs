@@ -5,16 +5,16 @@ using System.Text.Json;
 /// <summary>Prepares and validates templates for a stress-test session.</summary>
 public sealed class StressTestTemplatePreparer
 {
-    private static readonly RequestTemplateContext ValidationContext =
-        new(1, 1, 1, DateTimeOffset.Parse("2000-01-01T00:00:00Z"));
-
     private static readonly Guid ValidationUuid = Guid.Parse("00000000-0000-4000-8000-000000000000");
+
+    private static readonly RequestTemplateContext ValidationContext =
+        new(1, 1, 1, DateTimeOffset.Parse("2000-01-01T00:00:00Z"), ValidationUuid);
 
     private readonly RequestTemplateRenderer _validationRenderer;
 
     /// <summary>Creates a preparer using the standard validation UUID.</summary>
     public StressTestTemplatePreparer()
-        : this(new RequestTemplateRenderer(new FixedUuidGenerator(ValidationUuid)))
+        : this(new RequestTemplateRenderer())
     {
     }
 

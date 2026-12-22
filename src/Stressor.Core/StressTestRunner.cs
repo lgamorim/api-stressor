@@ -9,6 +9,7 @@ public sealed class StressTestRunner : IStressTestRunner
     private readonly TimeProvider _timeProvider;
     private readonly StressTestTemplatePreparer _templatePreparer;
     private readonly IRequestTemplateRenderer _templateRenderer;
+    private readonly IUuidGenerator _uuidGenerator;
     private readonly IEnvironmentVariableReader _environment;
 
     /// <summary>Creates a runner with the given collaborators.</summary>
@@ -19,6 +20,7 @@ public sealed class StressTestRunner : IStressTestRunner
         TimeProvider timeProvider,
         StressTestTemplatePreparer templatePreparer,
         IRequestTemplateRenderer templateRenderer,
+        IUuidGenerator uuidGenerator,
         IEnvironmentVariableReader environment)
     {
         _payloadReader = payloadReader;
@@ -27,6 +29,7 @@ public sealed class StressTestRunner : IStressTestRunner
         _timeProvider = timeProvider;
         _templatePreparer = templatePreparer;
         _templateRenderer = templateRenderer;
+        _uuidGenerator = uuidGenerator;
         _environment = environment;
     }
 
@@ -637,7 +640,8 @@ public sealed class StressTestRunner : IStressTestRunner
             sessionRequestIndex,
             cycle,
             request,
-            _timeProvider.GetUtcNow());
+            _timeProvider.GetUtcNow(),
+            _uuidGenerator.Next());
 
         var resolved = ResolveRequest(templatePlan, payloadIndex, context);
         var outcome = await _httpClient.SendAsync(

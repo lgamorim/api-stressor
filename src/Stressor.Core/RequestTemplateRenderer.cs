@@ -13,18 +13,9 @@ public sealed class RequestTemplateRenderer : IRequestTemplateRenderer
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    private readonly IUuidGenerator _uuidGenerator;
-
-    /// <summary>Creates a renderer with the given UUID source.</summary>
-    public RequestTemplateRenderer(IUuidGenerator uuidGenerator)
-    {
-        _uuidGenerator = uuidGenerator;
-    }
-
     /// <summary>Materializes the template using built-in values for this request.</summary>
     public string Render(EnvCompiledTemplate template, RequestTemplateContext context, bool jsonEscapeBuiltInValues)
     {
-        var uuid = _uuidGenerator.Next();
         var builder = new StringBuilder();
 
         foreach (var segment in template.Segments)
@@ -35,7 +26,7 @@ public sealed class RequestTemplateRenderer : IRequestTemplateRenderer
                     builder.Append(literal.Text);
                     break;
                 case BuiltInTemplateSegment builtIn:
-                    var value = FormatBuiltIn(builtIn.Name, context, uuid);
+                    var value = FormatBuiltIn(builtIn.Name, context);
                     builder.Append(jsonEscapeBuiltInValues ? JsonEscape(value) : value);
                     break;
                 default:
@@ -46,10 +37,10 @@ public sealed class RequestTemplateRenderer : IRequestTemplateRenderer
         return builder.ToString();
     }
 
-    private static string FormatBuiltIn(string name, RequestTemplateContext context, Guid uuid) =>
+    private static string FormatBuiltIn(string name, RequestTemplateContext context) =>
         name switch
         {
-            TemplateBuiltInNames.Uuid => uuid.ToString("D", CultureInfo.InvariantCulture),
+            TemplateBuiltInNames.Uuid => context.Uuid.ToString("D", CultureInfo.InvariantCulture),
             TemplateBuiltInNames.SessionIndex => context.SessionIndex.ToString(CultureInfo.InvariantCulture),
             TemplateBuiltInNames.Cycle => context.Cycle.ToString(CultureInfo.InvariantCulture),
             TemplateBuiltInNames.Request => context.Request.ToString(CultureInfo.InvariantCulture),

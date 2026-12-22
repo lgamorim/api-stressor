@@ -1429,27 +1429,31 @@ public class StressTestRunnerTests
 
     private StressTestRunner CreateRunner(
         TimeProvider? timeProvider = null,
-        IRequestTemplateRenderer? templateRenderer = null) =>
+        IRequestTemplateRenderer? templateRenderer = null,
+        IUuidGenerator? uuidGenerator = null) =>
         new(
             _payloadReader,
             _httpClient,
             _reporter,
             timeProvider ?? _timeProvider,
             new StressTestTemplatePreparer(),
-            templateRenderer ?? new RequestTemplateRenderer(new RandomUuidGenerator()),
+            templateRenderer ?? new RequestTemplateRenderer(),
+            uuidGenerator ?? new RandomUuidGenerator(),
             new FakeEnvironmentVariableReader());
 
     private StressTestRunner CreateRunnerWithEnvironment(
         FakeEnvironmentVariableReader environment,
         TimeProvider? timeProvider = null,
-        IRequestTemplateRenderer? templateRenderer = null) =>
+        IRequestTemplateRenderer? templateRenderer = null,
+        IUuidGenerator? uuidGenerator = null) =>
         new(
             _payloadReader,
             _httpClient,
             _reporter,
             timeProvider ?? _timeProvider,
             new StressTestTemplatePreparer(),
-            templateRenderer ?? new RequestTemplateRenderer(new RandomUuidGenerator()),
+            templateRenderer ?? new RequestTemplateRenderer(),
+            uuidGenerator ?? new RandomUuidGenerator(),
             environment);
 
     [Fact]
@@ -2145,7 +2149,7 @@ public class StressTestRunnerTests
             {
                 var template = call.ArgAt<EnvCompiledTemplate>(0);
                 var context = call.ArgAt<RequestTemplateContext>(1);
-                return new RequestTemplateRenderer(new RandomUuidGenerator())
+                return new RequestTemplateRenderer()
                     .Render(template, context, jsonEscapeBuiltInValues: false);
             });
         templateRenderer.Render(
@@ -2156,7 +2160,7 @@ public class StressTestRunnerTests
             {
                 var template = call.ArgAt<EnvCompiledTemplate>(0);
                 var context = call.ArgAt<RequestTemplateContext>(1);
-                return new RequestTemplateRenderer(new RandomUuidGenerator())
+                return new RequestTemplateRenderer()
                     .Render(template, context, jsonEscapeBuiltInValues: true);
             });
         var runner = CreateRunner(templateRenderer: templateRenderer);
@@ -2167,6 +2171,106 @@ public class StressTestRunnerTests
             .Render(Arg.Any<EnvCompiledTemplate>(), Arg.Any<RequestTemplateContext>(), Arg.Is(true));
         templateRenderer.Received()
             .Render(Arg.Any<EnvCompiledTemplate>(), Arg.Any<RequestTemplateContext>(), Arg.Is(false));
+    }
+
+    [Fact]
+    public async Task Should_UseSameUuidAcrossUrlAuthHeaderAndBody_When_SingleRequest()
+    {
+        var uuid = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        var uuidText = uuid.ToString("D");
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(JsonPayloadReadTestHelper.Result($"{{\"id\":\"{{{{uuid}}}}\"}}"));
+        ConfigureSuccessfulRequestForAnyPayload();
+        var options = CreateOptions(requests: 1, cycles: 1)
+            with
+        {
+            Url = $"https://example.com/{{{{uuid}}}}",
+            Auth = $"Bearer {{{{uuid}}}}",
+            Headers = new Dictionary<string, string> { ["X-Correlation-Id"] = "{{uuid}}" }
+        };
+        var runner = CreateRunner(uuidGenerator: new SequenceUuidGenerator(uuid));
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        await _httpClient.Received(1).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Is<ResolvedHttpRequest>(r =>
+                r.Url.ToString() == $"https://example.com/{uuidText}"
+                && r.Auth == $"Bearer {uuidText}"
+                && r.Headers["X-Correlation-Id"] == uuidText
+                && r.Body == $"{{\"id\":\"{uuidText}\"}}"),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_UseDifferentUuid_When_ConsecutiveRequests()
+    {
+        var firstUuid = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        var secondUuid = Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(JsonPayloadReadTestHelper.Result("{\"id\":\"{{uuid}}\"}"));
+        ConfigureSuccessfulRequestForAnyPayload();
+        var options = CreateOptions(requests: 2, cycles: 1)
+            with
+        { Url = "https://example.com/{{uuid}}" };
+        var runner = CreateRunner(uuidGenerator: new SequenceUuidGenerator(firstUuid, secondUuid));
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        await _httpClient.Received(2).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Any<ResolvedHttpRequest>(),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
+        await _httpClient.Received(1).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Is<ResolvedHttpRequest>(r => r.Url.ToString().EndsWith(firstUuid.ToString("D"), StringComparison.Ordinal)),
+            Arg.Any<int>(),
+            Arg.Is(1),
+            Arg.Any<CancellationToken>());
+        await _httpClient.Received(1).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Is<ResolvedHttpRequest>(r => r.Url.ToString().EndsWith(secondUuid.ToString("D"), StringComparison.Ordinal)),
+            Arg.Any<int>(),
+            Arg.Is(2),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Should_UseSameUuidAcrossSurfacesDuringWarmup_When_WarmupConfigured()
+    {
+        var uuid = Guid.Parse("cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+        var uuidText = uuid.ToString("D");
+        _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(JsonPayloadReadTestHelper.Result($"{{\"id\":\"{{{{uuid}}}}\"}}"));
+        ConfigureSuccessfulRequestForAnyPayload();
+        var advancingTime = new AdvancingTimeProvider();
+        var options = CreateOptions(requests: 1, cycles: 1, intervalMs: 100, load: LoadMode.FixedRate)
+            with
+        {
+            Warmup = TimeSpan.FromSeconds(30),
+            Url = $"https://example.com/{{{{uuid}}}}",
+            Auth = $"Bearer {{{{uuid}}}}",
+            Headers = new Dictionary<string, string> { ["X-Correlation-Id"] = "{{uuid}}" }
+        };
+        var runner = CreateRunner(advancingTime, uuidGenerator: new SequenceUuidGenerator(uuid));
+
+        await runner.RunAsync(options, TestCancellation.Token);
+
+        await _httpClient.Received()
+            .SendAsync(
+                Arg.Any<StressTestOptions>(),
+                Arg.Is<ResolvedHttpRequest>(r =>
+                    r.Url.ToString() == $"https://example.com/{uuidText}"
+                    && r.Auth == $"Bearer {uuidText}"
+                    && r.Headers["X-Correlation-Id"] == uuidText
+                    && r.Body == $"{{\"id\":\"{uuidText}\"}}"),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>());
     }
 
     [Fact]
