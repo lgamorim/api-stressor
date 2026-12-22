@@ -215,7 +215,6 @@ public class StressTestConfigurationMergerTests
         var merged = StressTestConfigurationMerger.Merge(document, null, new StressTestCliOverrides());
 
         Assert.True(merged.Progress);
-        Assert.True(merged.ProgressSpecified);
     }
 
     [Fact]
@@ -232,7 +231,6 @@ public class StressTestConfigurationMergerTests
         var merged = StressTestConfigurationMerger.Merge(document, null, cli);
 
         Assert.True(merged.Progress);
-        Assert.True(merged.ProgressSpecified);
     }
 
     [Fact]
@@ -243,7 +241,6 @@ public class StressTestConfigurationMergerTests
         var merged = StressTestConfigurationMerger.Merge(document, null, new StressTestCliOverrides());
 
         Assert.True(merged.DryRun);
-        Assert.True(merged.DryRunSpecified);
     }
 
     [Fact]
@@ -260,7 +257,6 @@ public class StressTestConfigurationMergerTests
         var merged = StressTestConfigurationMerger.Merge(document, null, cli);
 
         Assert.True(merged.DryRun);
-        Assert.True(merged.DryRunSpecified);
     }
 
     [Fact]

@@ -12,12 +12,10 @@ public class SessionProgressFormatterTests
             Failed: 2,
             Cancelled: 0,
             CycleNumber: 5,
-            TotalCycles: 60,
             Elapsed: null,
             TotalDuration: null,
             MeasuredSessionElapsed: TimeSpan.FromSeconds(10),
             Load: LoadMode.GentlePacing,
-            Batch: 1,
             CompletedWaves: 0);
 
         var line = SessionProgressFormatter.Format(snapshot);
@@ -35,12 +33,10 @@ public class SessionProgressFormatterTests
             Failed: 1,
             Cancelled: 1,
             CycleNumber: 1,
-            TotalCycles: 10,
             Elapsed: null,
             TotalDuration: null,
             MeasuredSessionElapsed: TimeSpan.FromSeconds(5),
             Load: LoadMode.GentlePacing,
-            Batch: 1,
             CompletedWaves: 0);
 
         var line = SessionProgressFormatter.Format(snapshot);
@@ -58,12 +54,10 @@ public class SessionProgressFormatterTests
             Failed: 0,
             Cancelled: 0,
             CycleNumber: 15,
-            TotalCycles: null,
             Elapsed: TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(30),
             TotalDuration: TimeSpan.FromMinutes(5),
             MeasuredSessionElapsed: TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(30),
             Load: LoadMode.GentlePacing,
-            Batch: 1,
             CompletedWaves: 0);
 
         var line = SessionProgressFormatter.Format(snapshot);
@@ -81,12 +75,10 @@ public class SessionProgressFormatterTests
             Failed: 0,
             Cancelled: 0,
             CycleNumber: 2,
-            TotalCycles: 5,
             Elapsed: null,
             TotalDuration: null,
             MeasuredSessionElapsed: TimeSpan.FromSeconds(10),
             Load: LoadMode.Batch,
-            Batch: 10,
             CompletedWaves: 4);
 
         var line = SessionProgressFormatter.Format(snapshot);
@@ -104,12 +96,10 @@ public class SessionProgressFormatterTests
             Failed: 0,
             Cancelled: 0,
             CycleNumber: 2,
-            TotalCycles: 5,
             Elapsed: null,
             TotalDuration: null,
             MeasuredSessionElapsed: TimeSpan.FromSeconds(10),
             Load: LoadMode.Batch,
-            Batch: 15,
             CompletedWaves: 4);
 
         var line = SessionProgressFormatter.Format(snapshot);

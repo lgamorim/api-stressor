@@ -75,6 +75,7 @@ internal sealed class BatchLoadModeScheduler : ILoadModeScheduler
 
                 cycleOutcomes.AddRange(waveOutcomes);
                 outcomes.AddRange(waveOutcomes);
+                executor.RecordOutcomes(waveOutcomes);
 
                 if (waveOutcomes.Any(o => o.IsCancelled))
                 {

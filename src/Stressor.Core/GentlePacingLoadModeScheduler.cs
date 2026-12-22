@@ -61,6 +61,7 @@ internal sealed class GentlePacingLoadModeScheduler : ILoadModeScheduler
 
                 cycleOutcomes.Add(outcome);
                 outcomes.Add(outcome);
+                executor.RecordOutcome(outcome);
 
                 if (outcome.IsCancelled)
                 {

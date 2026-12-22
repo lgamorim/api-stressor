@@ -43,9 +43,7 @@ public static class StressTestConfigurationMerger
                 CyclesSpecified = document.Cycles is not null,
                 DurationSpecified = document.Duration is not null,
                 Progress = document.Progress ?? values.Progress,
-                ProgressSpecified = document.Progress is not null,
-                DryRun = document.DryRun ?? values.DryRun,
-                DryRunSpecified = document.DryRun is not null
+                DryRun = document.DryRun ?? values.DryRun
             };
         }
 
@@ -153,20 +151,12 @@ public static class StressTestConfigurationMerger
 
         if (cli.IsSpecified(StressTestConfigurationOptionNames.Progress))
         {
-            values = values with
-            {
-                Progress = cli.Progress,
-                ProgressSpecified = true
-            };
+            values = values with { Progress = cli.Progress };
         }
 
         if (cli.IsSpecified(StressTestConfigurationOptionNames.DryRun))
         {
-            values = values with
-            {
-                DryRun = cli.DryRun,
-                DryRunSpecified = true
-            };
+            values = values with { DryRun = cli.DryRun };
         }
 
         return values;

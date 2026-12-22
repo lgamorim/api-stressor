@@ -675,12 +675,10 @@ public class ConsoleSessionReporterTests
             0,
             0,
             2,
-            3,
             null,
             null,
             TimeSpan.FromSeconds(20),
             LoadMode.GentlePacing,
-            Batch: 1,
             CompletedWaves: 0);
 
         reporter.WriteProgress(snapshot);

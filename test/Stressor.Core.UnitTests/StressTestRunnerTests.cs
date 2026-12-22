@@ -1729,6 +1729,54 @@ public class StressTestRunnerTests
         _reporter.Received(2).WriteProgress(Arg.Any<SessionProgressSnapshot>());
     }
 
+    [Theory]
+    [InlineData(LoadMode.GentlePacing, 1)]
+    [InlineData(LoadMode.FixedRate, 1)]
+    [InlineData(LoadMode.Batch, 2)]
+    public async Task Should_WriteAccurateProgressCounts_When_MultipleCycles(LoadMode load, int batch)
+    {
+        ConfigureSuccessfulRequest();
+        var snapshots = new List<SessionProgressSnapshot>();
+        _reporter.When(r => r.WriteProgress(Arg.Any<SessionProgressSnapshot>()))
+            .Do(call => snapshots.Add(call.Arg<SessionProgressSnapshot>()));
+
+        var runner = CreateRunner();
+        const int requestsPerCycle = 2;
+        const int cycles = 3;
+        await runner.RunAsync(
+            CreateOptions(
+                requests: requestsPerCycle,
+                cycles: cycles,
+                intervalMs: 1,
+                load: load,
+                batch: batch,
+                progress: true),
+            TestCancellation.Token);
+
+        Assert.Equal(cycles, snapshots.Count);
+        for (var cycle = 1; cycle <= cycles; cycle++)
+        {
+            var snapshot = snapshots[cycle - 1];
+            var completed = cycle * requestsPerCycle;
+            Assert.Equal(completed, snapshot.CompletedRequests);
+            Assert.Equal(completed, snapshot.Succeeded);
+            Assert.Equal(0, snapshot.Failed);
+            Assert.Equal(0, snapshot.Cancelled);
+            Assert.Equal(cycle, snapshot.CycleNumber);
+            Assert.Equal(requestsPerCycle * cycles, snapshot.TotalRequests);
+
+            if (load == LoadMode.Batch)
+            {
+                var wavesPerCycle = ThroughputCalculator.CountCompletedWavesInCycle(requestsPerCycle, batch);
+                Assert.Equal(cycle * wavesPerCycle, snapshot.CompletedWaves);
+            }
+            else
+            {
+                Assert.Equal(0, snapshot.CompletedWaves);
+            }
+        }
+    }
+
     [Fact]
     public async Task Should_RunWarmupBeforeMeasured_When_WarmupConfigured()
     {

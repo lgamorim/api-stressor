@@ -135,7 +135,7 @@ public class StressTestOptionParserTests
     [Fact]
     public void Should_CreateOptionsWithProgress_When_ValidConfiguration()
     {
-        var values = CreateValidValues() with { Progress = true, ProgressSpecified = true };
+        var values = CreateValidValues() with { Progress = true };
 
         var (options, errors) = StressTestOptionParser.TryCreateOptions(values);
 
@@ -147,7 +147,7 @@ public class StressTestOptionParserTests
     [Fact]
     public void Should_CreateOptionsWithDryRun_When_ValidConfiguration()
     {
-        var values = CreateValidValues() with { DryRun = true, DryRunSpecified = true };
+        var values = CreateValidValues() with { DryRun = true };
 
         var (options, errors) = StressTestOptionParser.TryCreateOptions(values);
 

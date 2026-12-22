@@ -26,9 +26,12 @@ internal sealed class StressTestPhaseExecutor
         Options = options;
         TemplatePlan = templatePlan;
         Phase = phase;
+        ProgressCounters = new SessionProgressCounters(options.Load, options.Batch);
     }
 
     public StressTestOptions Options { get; }
+
+    public SessionProgressCounters ProgressCounters { get; }
 
     public StressTestTemplatePlan TemplatePlan { get; }
 
@@ -68,8 +71,7 @@ internal sealed class StressTestPhaseExecutor
 
         if (Options.Progress && Options.Verbose == VerboseMode.Off)
         {
-            _reporter.WriteProgress(
-                CreateProgressSnapshot(phaseStart, cycle, outcomes));
+            _reporter.WriteProgress(CreateProgressSnapshot(phaseStart, cycle));
             return;
         }
 
@@ -177,52 +179,49 @@ internal sealed class StressTestPhaseExecutor
             ContinuePhase: true);
     }
 
-    private SessionProgressSnapshot CreateProgressSnapshot(
-        DateTimeOffset phaseStart,
-        int cycleNumber,
-        IReadOnlyList<RequestOutcome> outcomes)
+    public void RecordOutcomes(IEnumerable<RequestOutcome> outcomes)
     {
-        var succeeded = outcomes.Count(o => o.IsSuccess);
-        var failed = outcomes.Count(o => !o.IsSuccess && !o.IsCancelled);
-        var cancelled = outcomes.Count(o => o.IsCancelled);
+        foreach (var outcome in outcomes)
+        {
+            ProgressCounters.Record(outcome);
+        }
+    }
 
+    public void RecordOutcome(RequestOutcome outcome) => ProgressCounters.Record(outcome);
+
+    private SessionProgressSnapshot CreateProgressSnapshot(DateTimeOffset phaseStart, int cycleNumber)
+    {
+        var counts = ProgressCounters.ReadSnapshot();
         var measuredSessionElapsed = _timeProvider.GetUtcNow() - phaseStart;
-        var completedWaves = Options.Load == LoadMode.Batch
-            ? ThroughputCalculator.CountSessionCompletedWaves(outcomes, Options.Batch)
-            : 0;
 
         if (Options.IsDurationLimited)
         {
             return new SessionProgressSnapshot(
-                outcomes.Count,
+                counts.CompletedRequests,
                 null,
-                succeeded,
-                failed,
-                cancelled,
+                counts.Succeeded,
+                counts.Failed,
+                counts.Cancelled,
                 cycleNumber,
-                null,
                 _timeProvider.GetUtcNow() - phaseStart,
                 Options.Duration,
                 measuredSessionElapsed,
                 Options.Load,
-                Options.Batch,
-                completedWaves);
+                counts.CompletedWaves);
         }
 
         return new SessionProgressSnapshot(
-            outcomes.Count,
+            counts.CompletedRequests,
             Phase.SessionTotalRequests,
-            succeeded,
-            failed,
-            cancelled,
+            counts.Succeeded,
+            counts.Failed,
+            counts.Cancelled,
             cycleNumber,
-            Phase.TotalCycles,
             null,
             null,
             measuredSessionElapsed,
             Options.Load,
-            Options.Batch,
-            completedWaves);
+            counts.CompletedWaves);
     }
 
     private ResolvedHttpRequest ResolveRequest(int payloadIndex, RequestTemplateContext context)

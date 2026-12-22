@@ -242,6 +242,7 @@ internal sealed class FixedRateLoadModeScheduler : ILoadModeScheduler
 
             var cycleOutcomes = await Task.WhenAll(cycleState.Tasks).ConfigureAwait(false);
             runState.Outcomes.AddRange(cycleOutcomes);
+            executor.RecordOutcomes(cycleOutcomes);
 
             if (cycleOutcomes.Any(o => o.IsCancelled))
             {
@@ -282,6 +283,7 @@ internal sealed class FixedRateLoadModeScheduler : ILoadModeScheduler
         {
             var cycleOutcomes = await Task.WhenAll(cycleState.Tasks).ConfigureAwait(false);
             runState.Outcomes.AddRange(cycleOutcomes);
+            executor.RecordOutcomes(cycleOutcomes);
 
             if (cycleOutcomes.Any(o => o.IsCancelled))
             {

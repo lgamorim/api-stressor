@@ -8,10 +8,8 @@ public sealed record SessionProgressSnapshot(
     int Failed,
     int Cancelled,
     int CycleNumber,
-    int? TotalCycles,
     TimeSpan? Elapsed,
     TimeSpan? TotalDuration,
     TimeSpan MeasuredSessionElapsed,
     LoadMode Load,
-    int Batch,
     int CompletedWaves);
