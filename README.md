@@ -277,11 +277,13 @@ Use `--cycle-interval` to pause between cycles instead of running back-to-back. 
 
 Each request starts every `--interval` on a fixed session timeline (`0s`, `interval`, `2 × interval`, …), even if earlier requests are still running. Multiple requests may be in flight at once.
 
-For example, `--load fixed-rate --requests 10 --interval 1s --cycles 1` starts one request per second for 10 seconds regardless of response time.
+For example, `--load fixed-rate --requests 10 --interval 1s --cycles 1` starts one request per second for 10 seconds regardless of response time. Scheduling uses the session timeline (`phaseStart + (k - 1) × interval` per phase); if a timer fires late, the next wait shortens so the configured rate is preserved. Requests that are already late when their slot arrives start immediately without shifting later slots.
+
+Per-cycle summaries (or `--progress` lines when enabled) are written as soon as each cycle finishes, in cycle order, while later cycles continue to be scheduled — in fixed-rate, gentle-pacing, and batch modes.
 
 With `--verbose failures` or `--verbose full`, per-request output includes a session-wide `(index/total)` prefix on the header line.
 
-When using `--load fixed-rate` with `--duration`, long soak tests with a very short `--interval` can accumulate a large number of in-flight HTTP tasks because requests are scheduled on a fixed timeline regardless of response time. Prefer `gentle-pacing` or `batch` for long duration-based soaks, or use a longer interval in fixed-rate mode.
+When using `--load fixed-rate` with `--duration`, a bounded number of HTTP requests can be in flight at once (roughly how many intervals fit into typical response latency). Very slow responses can still leave many outstanding requests; prefer `gentle-pacing` or `batch` for long duration-based soaks when you need strictly limited concurrency, or use a longer interval in fixed-rate mode.
 
 ### `batch`
 

@@ -1,17 +1,18 @@
 namespace Stressor.Core.UnitTests;
 
-public sealed class AdvancingTimeProvider : TimeProvider
+public sealed class AdvancingTimeProvider : UtcTickTimeProvider
 {
-    private DateTimeOffset _utcNow = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    public AdvancingTimeProvider()
+        : base()
+    {
+    }
 
     public List<TimeSpan> Delays { get; } = [];
-
-    public override DateTimeOffset GetUtcNow() => _utcNow;
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         Delays.Add(dueTime);
-        _utcNow += dueTime;
+        Advance(dueTime);
         callback(state);
         return new NoOpTimer();
     }

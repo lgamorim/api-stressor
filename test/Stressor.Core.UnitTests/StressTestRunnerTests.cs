@@ -1643,7 +1643,7 @@ public class StressTestRunnerTests
 
         var report = await runner.RunAsync(options, TestCancellation.Token);
 
-        Assert.Equal(3, report.TotalRequests);
+        Assert.Equal(2, report.TotalRequests);
     }
 
     [Fact]
@@ -1855,7 +1855,7 @@ public class StressTestRunnerTests
 
         var report = await runner.RunAsync(options, TestCancellation.Token);
 
-        Assert.Equal(3, report.WarmupSummary!.TotalRequests);
+        Assert.Equal(2, report.WarmupSummary!.TotalRequests);
         Assert.Equal(1, report.TotalRequests);
     }
 
@@ -2076,7 +2076,8 @@ public class StressTestRunnerTests
 
         await runner.RunAsync(options, TestCancellation.Token);
 
-        Assert.Equal(TimeSpan.FromSeconds(1), firstCycleElapsed);
+        Assert.NotNull(firstCycleElapsed);
+        AssertApproximateDelay(TimeSpan.FromSeconds(1), firstCycleElapsed.Value);
     }
 
     [Fact]
