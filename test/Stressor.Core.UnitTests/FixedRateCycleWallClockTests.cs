@@ -10,7 +10,7 @@ public class FixedRateCycleWallClockTests
         var starts = new List<DateTimeOffset> { start, start };
         var ends = new List<DateTimeOffset> { start };
 
-        StressTestRunner.CloseOpenFixedRateCycleWallEnds(starts, ends, time);
+        FixedRateLoadModeScheduler.CloseOpenFixedRateCycleWallEnds(starts, ends, time);
 
         Assert.Equal(starts.Count, ends.Count);
     }
@@ -19,7 +19,7 @@ public class FixedRateCycleWallClockTests
     public void Should_ReturnZeroCycleElapsed_When_FixedRateCycleWallEndStillMissing()
     {
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        var elapsed = StressTestRunner.GetFixedRateCycleElapsed(0, [start], []);
+        var elapsed = FixedRateLoadModeScheduler.GetFixedRateCycleElapsed(0, [start], []);
 
         Assert.Equal(TimeSpan.Zero, elapsed);
     }
