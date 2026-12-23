@@ -86,4 +86,38 @@ public sealed class TemplateParserTests
             parsed.Segments,
             s => Assert.Equal(new LiteralTemplateSegment("a{{uuid"), s));
     }
+
+    [Fact]
+    public void Should_ParseEmptyEnvironmentPlaceholder_When_DollarBracesEmpty()
+    {
+        var parsed = TemplateParser.Parse("a${}b");
+
+        Assert.Collection(
+            parsed.Segments,
+            s => Assert.Equal(new LiteralTemplateSegment("a"), s),
+            s => Assert.Equal(new EnvironmentTemplateSegment(string.Empty), s),
+            s => Assert.Equal(new LiteralTemplateSegment("b"), s));
+    }
+
+    [Fact]
+    public void Should_ParseEmptyBuiltInPlaceholder_When_DoubleBracesEmpty()
+    {
+        var parsed = TemplateParser.Parse("a{{}}b");
+
+        Assert.Collection(
+            parsed.Segments,
+            s => Assert.Equal(new LiteralTemplateSegment("a"), s),
+            s => Assert.Equal(new BuiltInTemplateSegment(string.Empty), s),
+            s => Assert.Equal(new LiteralTemplateSegment("b"), s));
+    }
+
+    [Fact]
+    public void Should_ThrowTemplateValidationException_When_EmptyBuiltInReferenced()
+    {
+        var parsed = TemplateParser.Parse("{{}}");
+
+        var ex = Assert.Throws<TemplateValidationException>(() => TemplateValidator.ValidateBuiltIns(parsed));
+
+        Assert.Contains("built-in", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
 }

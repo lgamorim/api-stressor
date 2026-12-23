@@ -4,5 +4,5 @@ namespace Stressor.Core;
 public interface IRequestTemplateRenderer
 {
     /// <summary>Materializes the template using built-in values for this request.</summary>
-    string Render(EnvCompiledTemplate template, RequestTemplateContext context, bool jsonEscapeBuiltInValues);
+    string Render(ParsedTemplate template, RequestTemplateContext context, bool jsonEscapeBuiltInValues);
 }

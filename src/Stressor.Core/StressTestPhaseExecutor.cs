@@ -227,20 +227,22 @@ internal sealed class StressTestPhaseExecutor
     private ResolvedHttpRequest ResolveRequest(int payloadIndex, RequestTemplateContext context)
     {
         var plan = TemplatePlan;
-        var url = new Uri(_templateRenderer.Render(plan.Url, context, jsonEscapeBuiltInValues: false), UriKind.Absolute);
-        string? auth = plan.Auth is null
-            ? null
-            : _templateRenderer.Render(plan.Auth, context, jsonEscapeBuiltInValues: false);
+        var url = new Uri(RenderSurface(plan.Url, context, jsonEscapeBuiltInValues: false), UriKind.Absolute);
+        string? auth = plan.Auth is null ? null : RenderSurface(plan.Auth, context, jsonEscapeBuiltInValues: false);
 
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, headerTemplate) in plan.Headers)
         {
-            headers[name] = _templateRenderer.Render(headerTemplate, context, jsonEscapeBuiltInValues: false);
+            headers[name] = RenderSurface(headerTemplate, context, jsonEscapeBuiltInValues: false);
         }
 
-        var body = _templateRenderer.Render(plan.Payloads[payloadIndex], context, jsonEscapeBuiltInValues: true);
+        var body = RenderSurface(plan.Payloads[payloadIndex], context, jsonEscapeBuiltInValues: true);
         return new ResolvedHttpRequest(url, auth, headers, body);
     }
+
+    private string RenderSurface(ParsedTemplate template, RequestTemplateContext context, bool jsonEscapeBuiltInValues) =>
+        template.FixedValue
+        ?? _templateRenderer.Render(template, context, jsonEscapeBuiltInValues);
 
     private void ReportVerboseRequestIfNeeded(
         int cycle,

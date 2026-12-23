@@ -2191,35 +2191,36 @@ public class StressTestRunnerTests
         ConfigureSuccessfulRequestForAnyPayload();
         var templateRenderer = Substitute.For<IRequestTemplateRenderer>();
         templateRenderer.Render(
-                Arg.Any<EnvCompiledTemplate>(),
+                Arg.Any<ParsedTemplate>(),
                 Arg.Any<RequestTemplateContext>(),
                 Arg.Is(false))
             .Returns(call =>
             {
-                var template = call.ArgAt<EnvCompiledTemplate>(0);
+                var template = call.ArgAt<ParsedTemplate>(0);
                 var context = call.ArgAt<RequestTemplateContext>(1);
                 return new RequestTemplateRenderer()
                     .Render(template, context, jsonEscapeBuiltInValues: false);
             });
         templateRenderer.Render(
-                Arg.Any<EnvCompiledTemplate>(),
+                Arg.Any<ParsedTemplate>(),
                 Arg.Any<RequestTemplateContext>(),
                 Arg.Is(true))
             .Returns(call =>
             {
-                var template = call.ArgAt<EnvCompiledTemplate>(0);
+                var template = call.ArgAt<ParsedTemplate>(0);
                 var context = call.ArgAt<RequestTemplateContext>(1);
                 return new RequestTemplateRenderer()
                     .Render(template, context, jsonEscapeBuiltInValues: true);
             });
         var runner = CreateRunner(templateRenderer: templateRenderer);
+        var options = CreateOptions(requests: 1, cycles: 1) with { Url = "https://example.com/{{uuid}}" };
 
-        await runner.RunAsync(CreateOptions(requests: 1, cycles: 1), TestCancellation.Token);
+        await runner.RunAsync(options, TestCancellation.Token);
 
-        templateRenderer.Received()
-            .Render(Arg.Any<EnvCompiledTemplate>(), Arg.Any<RequestTemplateContext>(), Arg.Is(true));
-        templateRenderer.Received()
-            .Render(Arg.Any<EnvCompiledTemplate>(), Arg.Any<RequestTemplateContext>(), Arg.Is(false));
+        templateRenderer.Received(1)
+            .Render(Arg.Any<ParsedTemplate>(), Arg.Any<RequestTemplateContext>(), Arg.Is(true));
+        templateRenderer.Received(1)
+            .Render(Arg.Any<ParsedTemplate>(), Arg.Any<RequestTemplateContext>(), Arg.Is(false));
     }
 
     [Fact]
@@ -2352,29 +2353,34 @@ public class StressTestRunnerTests
     }
 
     [Fact]
-    public async Task Should_SubstituteBuiltInDuringWarmupOnFixedRate_When_WarmupConfigured()
+    public async Task Should_SubstituteBuiltInDuringWarmupOnFixedRate_When_CancelledBeforeMeasuredPhase()
     {
+        var warmupUuid = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        var warmupUuidText = warmupUuid.ToString("D");
         _payloadReader.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(JsonPayloadReadTestHelper.Result("{\"n\":{{sessionIndex}},\"c\":{{cycle}},\"r\":{{request}}}"));
+            .Returns(JsonPayloadReadTestHelper.Result($"{{\"id\":\"{{{{uuid}}}}\"}}"));
         ConfigureSuccessfulRequestForAnyPayload();
-        var advancingTime = new AdvancingTimeProvider();
-        var runner = CreateRunner(advancingTime);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestCancellation.Token);
+        var cancellingTimeProvider = new CancellingOnNthDelayTimeProvider(cts, cancelOnDelayNumber: 1);
+        var runner = CreateRunner(
+            cancellingTimeProvider,
+            uuidGenerator: new SequenceUuidGenerator(warmupUuid, Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")));
         var options = CreateOptions(requests: 2, cycles: 1, intervalMs: 100, load: LoadMode.FixedRate)
             with
         { Warmup = TimeSpan.FromSeconds(30) };
 
-        await runner.RunAsync(options, TestCancellation.Token);
+        var report = await runner.RunAsync(options, cts.Token);
 
-        await _httpClient.Received()
-            .SendAsync(
-                Arg.Any<StressTestOptions>(),
-                Arg.Is<ResolvedHttpRequest>(r =>
-                    r.Body.Contains("\"n\":1", StringComparison.Ordinal)
-                    && r.Body.Contains("\"c\":1", StringComparison.Ordinal)
-                    && r.Body.Contains("\"r\":1", StringComparison.Ordinal)),
-                Arg.Any<int>(),
-                Arg.Any<int>(),
-                Arg.Any<CancellationToken>());
+        Assert.True(report.WasCancelled);
+        Assert.Empty(report.Outcomes);
+        Assert.NotNull(report.WarmupSummary);
+        await _httpClient.Received(1).SendAsync(
+            Arg.Any<StressTestOptions>(),
+            Arg.Is<ResolvedHttpRequest>(r => r.Body == $"{{\"id\":\"{warmupUuidText}\"}}"),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -1,16 +1,10 @@
 namespace Stressor.Core;
 
 using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 
 /// <summary>Resolves environment placeholders at startup.</summary>
 public static class TemplateCompiler
 {
-    private static readonly JsonSerializerOptions JsonEscapeOptions = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
     /// <summary>Substitutes environment placeholders and leaves built-ins as <c>{{name}}</c> text.</summary>
     public static string SubstituteEnvironmentInText(
         ParsedTemplate template,
@@ -35,7 +29,7 @@ public static class TemplateCompiler
     /// <param name="template">Parsed template from <see cref="TemplateParser"/>.</param>
     /// <param name="environment">Environment variable source.</param>
     /// <param name="jsonEscapeReplacementValues">When true, replacement values are JSON-escaped for use inside JSON bodies.</param>
-    public static EnvCompiledTemplate CompileEnvironment(
+    public static ParsedTemplate CompileEnvironment(
         ParsedTemplate template,
         IEnvironmentVariableReader environment,
         bool jsonEscapeReplacementValues)
@@ -60,7 +54,7 @@ public static class TemplateCompiler
                             throw new TemplateValidationException($"Environment variable '{env.Name}' is not set.");
                         }
 
-                        var literalValue = jsonEscapeReplacementValues ? JsonEscape(value) : value;
+                        var literalValue = jsonEscapeReplacementValues ? TemplateJsonEscaper.Escape(value) : value;
                         result.Add(new LiteralTemplateSegment(literalValue));
                         break;
                     }
@@ -69,10 +63,10 @@ public static class TemplateCompiler
             }
         }
 
-        return new EnvCompiledTemplate(result);
+        return new ParsedTemplate(result);
     }
 
-    private static string FormatUnresolvedBuiltIns(EnvCompiledTemplate compiled)
+    private static string FormatUnresolvedBuiltIns(ParsedTemplate compiled)
     {
         var builder = new StringBuilder();
         foreach (var segment in compiled.Segments)
@@ -91,11 +85,5 @@ public static class TemplateCompiler
         }
 
         return builder.ToString();
-    }
-
-    private static string JsonEscape(string value)
-    {
-        var encoded = JsonSerializer.Serialize(value, JsonEscapeOptions);
-        return encoded[1..^1];
     }
 }

@@ -172,6 +172,19 @@ public sealed class StressTestTemplatePreparerTests
         Assert.Contains("Content-Length", ex.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Should_ThrowTemplateValidationException_When_UnterminatedEnvPlaceholderInsideJsonString()
+    {
+        var options = CreateOptions();
+        var preparer = new StressTestTemplatePreparer();
+        var environment = new FakeEnvironmentVariableReader(new Dictionary<string, string> { ["TOKEN"] = "abc" });
+
+        var ex = Assert.Throws<TemplateValidationException>(() =>
+            preparer.Prepare(options, ["{\"value\":\"prefix-${TOKEN"], [], environment));
+
+        Assert.Contains("valid JSON", ex.Message, StringComparison.Ordinal);
+    }
+
     private static StressTestOptions CreateOptions() =>
         new("https://example.com", "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
 }

@@ -8,14 +8,9 @@ public static class TemplateValidator
     {
         foreach (var segment in template.Segments)
         {
-            if (segment is not BuiltInTemplateSegment builtIn)
+            if (segment is BuiltInTemplateSegment builtIn)
             {
-                continue;
-            }
-
-            if (!TemplateBuiltInNames.All.Contains(builtIn.Name))
-            {
-                throw new TemplateValidationException($"Unknown built-in placeholder '{{{{{builtIn.Name}}}}}'.");
+                TemplateBuiltInNames.ThrowIfUnknown(builtIn.Name);
             }
         }
     }

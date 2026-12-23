@@ -26,4 +26,13 @@ public static class TemplateBuiltInNames
         Request,
         Timestamp
     };
+
+    /// <summary>Throws when the name is not a supported built-in placeholder.</summary>
+    public static void ThrowIfUnknown(string name)
+    {
+        if (!All.Contains(name))
+        {
+            throw new TemplateValidationException($"Unknown built-in placeholder '{{{{{name}}}}}'.");
+        }
+    }
 }
