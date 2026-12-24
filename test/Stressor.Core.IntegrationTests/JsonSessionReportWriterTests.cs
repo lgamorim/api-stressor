@@ -1,13 +1,16 @@
-namespace Stressor.Core.UnitTests;
+namespace Stressor.Core.IntegrationTests;
 
 using System.Text.Json;
 
-public class JsonSessionReportWriterTests
+public class JsonSessionReportWriterTests : IDisposable
 {
+    private readonly IntegrationTestTempDirectory _temp = new();
+
+    public void Dispose() => _temp.Dispose();
     [Fact]
     public async Task Should_WriteValidJson_When_ReportProvided()
     {
-        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "report.json");
+        var reportPath = _temp.GetUniquePath("report.json");
         var writer = new JsonSessionReportWriter(TimeProvider.System);
         var options = CreateOptions() with
         {
@@ -34,7 +37,7 @@ public class JsonSessionReportWriterTests
     [Fact]
     public async Task Should_CreateParentDirectory_When_Missing()
     {
-        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "nested", "report.json");
+        var reportPath = _temp.GetUniquePath(Path.Combine("nested", "report.json"));
         var writer = new JsonSessionReportWriter(TimeProvider.System);
         var report = new SessionReport(CreateOptions(), [], false);
 
@@ -46,9 +49,7 @@ public class JsonSessionReportWriterTests
     [Fact]
     public async Task Should_OverwriteExistingFile_When_PathExists()
     {
-        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        Directory.CreateDirectory(directory);
-        var reportPath = Path.Combine(directory, "report.json");
+        var reportPath = _temp.GetUniquePath("report.json");
         await File.WriteAllTextAsync(reportPath, "old", TestCancellation.Token);
 
         var writer = new JsonSessionReportWriter(TimeProvider.System);
@@ -67,7 +68,7 @@ public class JsonSessionReportWriterTests
     [Fact]
     public async Task Should_WriteMaskedUrl_When_ConfigurationContainsSecrets()
     {
-        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "report.json");
+        var reportPath = _temp.GetUniquePath("report.json");
         var writer = new JsonSessionReportWriter(TimeProvider.System);
         var options = CreateOptions() with { Url = "https://user:pass@host/path?api_key=abc&page=2" };
         var report = new SessionReport(
@@ -85,16 +86,6 @@ public class JsonSessionReportWriterTests
         Assert.DoesNotContain("user:pass", json, StringComparison.Ordinal);
         Assert.DoesNotContain("api_key=abc", json, StringComparison.Ordinal);
         Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
-    }
-
-    [Fact]
-    public async Task Should_ThrowArgumentException_When_PathEmpty()
-    {
-        var writer = new JsonSessionReportWriter(TimeProvider.System);
-        var report = new SessionReport(CreateOptions(), [], false);
-
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            writer.WriteAsync(report, "  ", 0, "1.0.0-beta", TestCancellation.Token));
     }
 
     private static StressTestOptions CreateOptions() =>

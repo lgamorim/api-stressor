@@ -3,6 +3,7 @@ namespace Stressor.Core.UnitTests;
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 public class HttpStressTestClientTests
 {
@@ -300,11 +301,14 @@ public class HttpStressTestClientTests
     [Fact]
     public async Task Should_RecordTimeoutMessage_When_ExceedRequestTimeout()
     {
+        var timeProvider = new FakeTimeProvider();
         var handler = new DelayingHttpMessageHandler();
-        var client = CreateClient(handler);
+        var client = CreateClient(handler, timeProvider);
         var options = CreateOptions(HttpMethod.Post) with { RequestTimeout = TimeSpan.FromMilliseconds(50) };
 
-        var outcome = await client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
+        var sendTask = client.SendAsync(options, TestResolvedHttpRequest.FromBody("{}"), 1, 1, TestCancellation.Token);
+        timeProvider.Advance(TimeSpan.FromMilliseconds(50));
+        var outcome = await sendTask;
 
         Assert.False(outcome.IsSuccess);
         Assert.False(outcome.IsCancelled);
@@ -328,8 +332,9 @@ public class HttpStressTestClientTests
     [Fact]
     public async Task Should_RecordCancellationNotTimeout_When_SessionCancelledDuringSlowRequest()
     {
+        var timeProvider = new FakeTimeProvider();
         var handler = new DelayingHttpMessageHandler();
-        var client = CreateClient(handler);
+        var client = CreateClient(handler, timeProvider);
         var options = CreateOptions(HttpMethod.Post) with { RequestTimeout = TimeSpan.FromSeconds(30) };
         using var cts = new CancellationTokenSource();
 
@@ -461,24 +466,21 @@ public class HttpStressTestClientTests
         Assert.Null(outcome.ResponseBody);
     }
 
-    private static HttpStressTestClient CreateClient(StubHttpMessageHandler handler)
-    {
-        var services = new ServiceCollection();
-        services.AddHttpClient("stressor")
-            .ConfigureHttpClient(c => c.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => handler);
-        var provider = services.BuildServiceProvider();
-        return new HttpStressTestClient(provider.GetRequiredService<IHttpClientFactory>());
-    }
+    private static HttpStressTestClient CreateClient(StubHttpMessageHandler handler, TimeProvider? timeProvider = null) =>
+        CreateClientCore(handler, timeProvider ?? TimeProvider.System);
 
-    private static HttpStressTestClient CreateClient(DelayingHttpMessageHandler handler)
+    private static HttpStressTestClient CreateClient(DelayingHttpMessageHandler handler, TimeProvider? timeProvider = null) =>
+        CreateClientCore(handler, timeProvider ?? TimeProvider.System);
+
+    private static HttpStressTestClient CreateClientCore(HttpMessageHandler handler, TimeProvider timeProvider)
     {
         var services = new ServiceCollection();
         services.AddHttpClient("stressor")
             .ConfigureHttpClient(c => c.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => handler);
+        services.AddSingleton(timeProvider);
         var provider = services.BuildServiceProvider();
-        return new HttpStressTestClient(provider.GetRequiredService<IHttpClientFactory>());
+        return new HttpStressTestClient(provider.GetRequiredService<IHttpClientFactory>(), timeProvider);
     }
 
     private sealed class DelayingHttpMessageHandler : HttpMessageHandler

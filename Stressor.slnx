@@ -9,7 +9,9 @@
     <Project Path="src/Stressor.Core/Stressor.Core.csproj" />
   </Folder>
   <Folder Name="/test/">
+    <Project Path="test/Stressor.App.IntegrationTests/Stressor.App.IntegrationTests.csproj" />
     <Project Path="test/Stressor.App.UnitTests/Stressor.App.UnitTests.csproj" />
+    <Project Path="test/Stressor.Core.IntegrationTests/Stressor.Core.IntegrationTests.csproj" />
     <Project Path="test/Stressor.Core.UnitTests/Stressor.Core.UnitTests.csproj" />
   </Folder>
 </Solution>

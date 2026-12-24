@@ -1,7 +1,6 @@
 namespace Stressor.Core.UnitTests;
 
 using System.Globalization;
-using System.Text.Json;
 using NSubstitute;
 
 public sealed class TemplateSecretLeakTests
@@ -36,24 +35,6 @@ public sealed class TemplateSecretLeakTests
         await runner.RunAsync(CreateTemplatedOptions() with { DryRun = true }, TestCancellation.Token);
 
         Assert.DoesNotContain(Secret, writer.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Should_OmitEnvironmentSecretFromJsonReport_When_TemplatesUseToken()
-    {
-        var reporter = Substitute.For<IConsoleSessionReporter>();
-        var runner = CreateRunner(reporter);
-        ConfigureHappyPath();
-        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "report.json");
-
-        var report = await runner.RunAsync(CreateTemplatedOptions(), TestCancellation.Token);
-        var writer = new JsonSessionReportWriter(TimeProvider.System);
-        await writer.WriteAsync(report, reportPath, 0, "1.0.0-beta", TestCancellation.Token);
-
-        var json = await File.ReadAllTextAsync(reportPath, TestCancellation.Token);
-        Assert.DoesNotContain(Secret, json, StringComparison.Ordinal);
-        using var document = JsonDocument.Parse(json);
-        Assert.True(document.RootElement.GetProperty("configuration").GetProperty("authConfigured").GetBoolean());
     }
 
     private void ConfigureHappyPath()

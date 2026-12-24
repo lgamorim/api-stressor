@@ -1,6 +1,5 @@
 namespace Stressor.Core;
 
-using System.Diagnostics;
 using System.Text;
 
 /// <summary>Sends HTTP requests for stress testing via a named <see cref="IHttpClientFactory"/> client.</summary>
@@ -8,11 +7,13 @@ public sealed class HttpStressTestClient : IHttpStressTestClient
 {
     private const string ClientName = "stressor";
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates a client that resolves HTTP clients from the given factory.</summary>
-    public HttpStressTestClient(IHttpClientFactory httpClientFactory)
+    public HttpStressTestClient(IHttpClientFactory httpClientFactory, TimeProvider timeProvider)
     {
         _httpClientFactory = httpClientFactory;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc />
@@ -23,16 +24,15 @@ public sealed class HttpStressTestClient : IHttpStressTestClient
         int requestNumber,
         CancellationToken cancellationToken = default)
     {
-        var stopwatch = Stopwatch.StartNew();
+        var startedAt = _timeProvider.GetTimestamp();
 
         try
         {
             using var request = CreateRequest(options, resolved);
             var client = _httpClientFactory.CreateClient(ClientName);
-            using var requestCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            requestCts.CancelAfter(options.RequestTimeout);
+            using var timeoutCts = new CancellationTokenSource(options.RequestTimeout, _timeProvider);
+            using var requestCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
             using var response = await client.SendAsync(request, requestCts.Token).ConfigureAwait(false);
-            stopwatch.Stop();
 
             var statusCode = (int)response.StatusCode;
             var isSuccess = HttpStatusCodeEvaluator.IsSuccess(statusCode, options.ExpectedStatusCodes);
@@ -52,7 +52,7 @@ public sealed class HttpStressTestClient : IHttpStressTestClient
                     true,
                     false,
                     statusCode,
-                    stopwatch.Elapsed,
+                    _timeProvider.GetElapsedTime(startedAt),
                     null,
                     responseBody);
             }
@@ -89,44 +89,41 @@ public sealed class HttpStressTestClient : IHttpStressTestClient
                 false,
                 false,
                 statusCode,
-                stopwatch.Elapsed,
+                _timeProvider.GetElapsedTime(startedAt),
                 errorMessage,
                 responseBodyOnError);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            stopwatch.Stop();
             return new RequestOutcome(
                 cycleNumber,
                 requestNumber,
                 false,
                 true,
                 null,
-                stopwatch.Elapsed,
+                _timeProvider.GetElapsedTime(startedAt),
                 "Request was cancelled.");
         }
         catch (OperationCanceledException)
         {
-            stopwatch.Stop();
             return new RequestOutcome(
                 cycleNumber,
                 requestNumber,
                 false,
                 false,
                 null,
-                stopwatch.Elapsed,
+                _timeProvider.GetElapsedTime(startedAt),
                 RequestFailureFormatter.FormatTimeout());
         }
         catch (Exception ex)
         {
-            stopwatch.Stop();
             return new RequestOutcome(
                 cycleNumber,
                 requestNumber,
                 false,
                 false,
                 null,
-                stopwatch.Elapsed,
+                _timeProvider.GetElapsedTime(startedAt),
                 RequestFailureFormatter.FormatException(ex));
         }
     }

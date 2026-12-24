@@ -1,8 +1,11 @@
-namespace Stressor.Core.UnitTests;
+namespace Stressor.Core.IntegrationTests;
 
-public class JsonStressTestScenarioReaderTests
+public class JsonStressTestScenarioReaderTests : IDisposable
 {
+    private readonly IntegrationTestTempDirectory _temp = new();
     private readonly JsonStressTestScenarioReader _reader = new();
+
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public async Task Should_ReadAllFields_When_ValidDocument()
@@ -44,7 +47,7 @@ public class JsonStressTestScenarioReaderTests
     [Fact]
     public async Task Should_Throw_When_FileNotFound()
     {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        var path = _temp.GetUniquePath(Guid.NewGuid() + ".json");
 
         await Assert.ThrowsAsync<FileNotFoundException>(() =>
             _reader.ReadAsync(path, TestCancellation.Token));
@@ -72,9 +75,9 @@ public class JsonStressTestScenarioReaderTests
         Assert.Contains("empty", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task<string> WriteTempScenarioAsync(string content)
+    private async Task<string> WriteTempScenarioAsync(string content)
     {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        var path = _temp.GetUniquePath(Guid.NewGuid() + ".json");
         await File.WriteAllTextAsync(path, content, TestCancellation.Token);
         return path;
     }

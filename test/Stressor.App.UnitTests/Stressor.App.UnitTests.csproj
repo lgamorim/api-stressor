@@ -26,4 +26,8 @@
     <ProjectReference Include="..\..\src\Stressor.Core\Stressor.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Stressor.Core.UnitTests\JsonPayloadReadTestHelper.cs" Link="JsonPayloadReadTestHelper.cs" />
+  </ItemGroup>
+
 </Project>

@@ -1,8 +1,11 @@
-namespace Stressor.Core.UnitTests;
+namespace Stressor.Core.IntegrationTests;
 
-public class JsonHttpHeadersReaderTests
+public class JsonHttpHeadersReaderTests : IDisposable
 {
+    private readonly IntegrationTestTempDirectory _temp = new();
     private readonly JsonHttpHeadersReader _reader = new();
+
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public async Task Should_ReadHeaders_When_ValidObject()
@@ -18,7 +21,7 @@ public class JsonHttpHeadersReaderTests
     [Fact]
     public async Task Should_Throw_When_FileNotFound()
     {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        var path = _temp.GetUniquePath(Guid.NewGuid() + ".json");
 
         await Assert.ThrowsAsync<FileNotFoundException>(() =>
             _reader.ReadAsync(path, TestCancellation.Token));
@@ -46,18 +49,9 @@ public class JsonHttpHeadersReaderTests
         Assert.Contains("empty", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Should_Throw_When_KeysDifferOnlyByCase()
+    private async Task<string> WriteTempHeadersAsync(string content)
     {
-        var ex = Assert.Throws<HttpHeadersValidationException>(() =>
-            JsonHttpHeadersReader.ParseJson("""{ "X-Api-Key": "a", "x-api-key": "b" }"""));
-
-        Assert.Contains("duplicate", ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static async Task<string> WriteTempHeadersAsync(string content)
-    {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        var path = _temp.GetUniquePath(Guid.NewGuid() + ".json");
         await File.WriteAllTextAsync(path, content, TestCancellation.Token);
         return path;
     }

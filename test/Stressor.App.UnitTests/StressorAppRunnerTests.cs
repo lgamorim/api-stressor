@@ -1,6 +1,5 @@
 namespace Stressor.App.UnitTests;
 
-using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Stressor.App;
 using Stressor.Core;
@@ -120,24 +119,12 @@ public class StressorAppRunnerTests
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>()).Returns(report);
 
-        var reportWriter = Substitute.For<IJsonSessionReportWriter>();
-        reportWriter.WriteAsync(
-                Arg.Any<SessionReport>(),
-                Arg.Any<string>(),
-                Arg.Any<int>(),
-                Arg.Any<string>(),
-                Arg.Any<CancellationToken>())
-            .Returns(Task.CompletedTask);
+        var deps = new SubstitutedAppDependencies(stressTestRunner);
 
-        var services = new ServiceCollection();
-        services.AddSingleton(stressTestRunner);
-        services.AddSingleton(reportWriter);
-        var provider = services.BuildServiceProvider();
-
-        var exitCode = await StressorAppRunner.ExecuteAsync(options, cts.Token, provider);
+        var exitCode = await StressorAppRunner.ExecuteAsync(options, cts.Token, deps.BuildProvider());
 
         Assert.Equal(2, exitCode);
-        await reportWriter.Received(1).WriteAsync(
+        await deps.ReportWriter.Received(1).WriteAsync(
             Arg.Any<SessionReport>(),
             Arg.Is<string>(path => path == "report.json"),
             2,
@@ -275,7 +262,7 @@ public class StressorAppRunnerTests
             var exitCode = await new StressorAppRunner(CreateProvider()).RunAsync(["--version"], TestCancellation.Token);
 
             Assert.Equal(0, exitCode);
-            Assert.Contains("1.0.0-beta.2", writer.ToString(), StringComparison.Ordinal);
+            Assert.Contains(StressorAppHelp.GetAppVersion(), writer.ToString(), StringComparison.Ordinal);
         }
         finally
         {
@@ -861,17 +848,23 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_NotWriteReportFile_When_DryRunEnabled()
     {
-        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        var reportPath = "report.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
-        var exitCode = await ExecuteWithRunner(
-            stressTestRunner,
-            [.. CreateArgs(dryRun: true), "--report", reportPath]);
+        var deps = new SubstitutedAppDependencies(stressTestRunner);
+        var exitCode = await new StressorAppRunner(deps.BuildProvider()).RunAsync(
+            [.. CreateArgs(dryRun: true), "--report", reportPath],
+            TestCancellation.Token);
 
         Assert.Equal(0, exitCode);
-        Assert.False(File.Exists(reportPath));
+        await deps.ReportWriter.DidNotReceive().WriteAsync(
+            Arg.Any<SessionReport>(),
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1232,51 +1225,39 @@ public class StressorAppRunnerTests
         Assert.False(StressTestOptionParser.TryParseInterval(value, allowZero: false, out _));
     }
 
-    private static async Task<int> ExecuteWithRunner(IStressTestRunner stressTestRunner, string[] args)
+    private static async Task<int> ExecuteWithRunner(
+        IStressTestRunner stressTestRunner,
+        string[] args,
+        Action<SubstitutedAppDependencies>? configure = null)
     {
-        var services = new ServiceCollection();
-        services.AddStressorCore();
-        services.AddSingleton(stressTestRunner);
-        var provider = services.BuildServiceProvider();
-        return await new StressorAppRunner(provider).RunAsync(args, TestCancellation.Token);
+        var deps = new SubstitutedAppDependencies(stressTestRunner);
+        configure?.Invoke(deps);
+        return await new StressorAppRunner(deps.BuildProvider()).RunAsync(args, TestCancellation.Token);
     }
 
-    private static IServiceProvider CreateProvider(IStressTestRunner? stressTestRunner = null)
-    {
-        var services = new ServiceCollection();
-        services.AddStressorCore();
-        services.AddHttpClient("stressor");
-        services.AddSingleton(stressTestRunner ?? Substitute.For<IStressTestRunner>());
-        return services.BuildServiceProvider();
-    }
-
-    private static ServiceProvider CreateIntegrationProvider()
-    {
-        var services = new ServiceCollection();
-        services.AddStressorCore();
-        services.AddHttpClient("stressor");
-        return services.BuildServiceProvider();
-    }
+    private static IServiceProvider CreateProvider(IStressTestRunner? stressTestRunner = null) =>
+        new SubstitutedAppDependencies(stressTestRunner).BuildProvider();
 
     [Fact]
     public async Task Should_ReturnExitCodeZero_When_ConfigProvidesRequiredFields()
     {
-        var configPath = await WriteTempScenarioAsync(
-            """
-            {
-              "url": "https://example.com/orders",
-              "payload": "payload.json",
-              "requests": 1,
-              "interval": "1s"
-            }
-            """);
-
+        const string configPath = "scenario.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         var options = CreateOptions() with { Url = "https://example.com/orders" };
         var report = new SessionReport(options, [new RequestOutcome(1, 1, true, false, 200, TimeSpan.Zero, null)], false);
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>()).Returns(report);
 
-        var exitCode = await ExecuteWithRunner(stressTestRunner, ["--config", configPath]);
+        var exitCode = await ExecuteWithRunner(
+            stressTestRunner,
+            ["--config", configPath],
+            deps => deps.ScenarioReader.ReadAsync(configPath, Arg.Any<CancellationToken>())
+                .Returns(new StressTestScenarioDocument
+                {
+                    Url = "https://example.com/orders",
+                    Payload = "payload.json",
+                    Requests = 1,
+                    Interval = "1s"
+                }));
 
         Assert.Equal(0, exitCode);
         await stressTestRunner.Received(1).RunAsync(
@@ -1287,22 +1268,23 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_OverrideConfigCycles_When_CliExplicit()
     {
-        var configPath = await WriteTempScenarioAsync(
-            """
-            {
-              "url": "https://example.com",
-              "payload": "payload.json",
-              "requests": 1,
-              "interval": "1s",
-              "cycles": 60
-            }
-            """);
-
+        const string configPath = "scenario.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
-        await ExecuteWithRunner(stressTestRunner, ["--config", configPath, "--cycles", "10"]);
+        await ExecuteWithRunner(
+            stressTestRunner,
+            ["--config", configPath, "--cycles", "10"],
+            deps => deps.ScenarioReader.ReadAsync(configPath, Arg.Any<CancellationToken>())
+                .Returns(new StressTestScenarioDocument
+                {
+                    Url = "https://example.com",
+                    Payload = "payload.json",
+                    Requests = 1,
+                    Interval = "1s",
+                    Cycles = 60
+                }));
 
         await stressTestRunner.Received(1).RunAsync(
             Arg.Is<StressTestOptions>(o => o.Cycles == 10),
@@ -1312,22 +1294,23 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_NotOverrideConfigCycles_When_CliOmitted()
     {
-        var configPath = await WriteTempScenarioAsync(
-            """
-            {
-              "url": "https://example.com",
-              "payload": "payload.json",
-              "requests": 1,
-              "interval": "1s",
-              "cycles": 60
-            }
-            """);
-
+        const string configPath = "scenario.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
-        await ExecuteWithRunner(stressTestRunner, ["--config", configPath]);
+        await ExecuteWithRunner(
+            stressTestRunner,
+            ["--config", configPath],
+            deps => deps.ScenarioReader.ReadAsync(configPath, Arg.Any<CancellationToken>())
+                .Returns(new StressTestScenarioDocument
+                {
+                    Url = "https://example.com",
+                    Payload = "payload.json",
+                    Requests = 1,
+                    Interval = "1s",
+                    Cycles = 60
+                }));
 
         await stressTestRunner.Received(1).RunAsync(
             Arg.Is<StressTestOptions>(o => o.Cycles == 60),
@@ -1337,24 +1320,25 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_ApplyBetaFlagsFromConfig_When_ConfigProvidesDurationProgressAndDryRun()
     {
-        var configPath = await WriteTempScenarioAsync(
-            """
-            {
-              "url": "https://example.com",
-              "payload": "payload.json",
-              "requests": 1,
-              "interval": "1s",
-              "duration": "5m",
-              "progress": true,
-              "dryRun": true
-            }
-            """);
-
+        const string configPath = "scenario.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
-        await ExecuteWithRunner(stressTestRunner, ["--config", configPath]);
+        await ExecuteWithRunner(
+            stressTestRunner,
+            ["--config", configPath],
+            deps => deps.ScenarioReader.ReadAsync(configPath, Arg.Any<CancellationToken>())
+                .Returns(new StressTestScenarioDocument
+                {
+                    Url = "https://example.com",
+                    Payload = "payload.json",
+                    Requests = 1,
+                    Interval = "1s",
+                    Duration = "5m",
+                    Progress = true,
+                    DryRun = true
+                }));
 
         await stressTestRunner.Received(1).RunAsync(
             Arg.Is<StressTestOptions>(o =>
@@ -1368,9 +1352,13 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_ReturnExitCodeOne_When_ConfigMissingRequiredFields()
     {
-        var configPath = await WriteTempScenarioAsync("""{ "url": "https://example.com" }""");
+        const string configPath = "scenario.json";
 
-        var exitCode = await ExecuteWithRunner(Substitute.For<IStressTestRunner>(), ["--config", configPath]);
+        var exitCode = await ExecuteWithRunner(
+            Substitute.For<IStressTestRunner>(),
+            ["--config", configPath],
+            deps => deps.ScenarioReader.ReadAsync(configPath, Arg.Any<CancellationToken>())
+                .Returns(new StressTestScenarioDocument { Url = "https://example.com" }));
 
         Assert.Equal(1, exitCode);
     }
@@ -1378,9 +1366,13 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_ReturnExitCodeOne_When_InvalidConfigPath()
     {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        const string path = "missing-scenario.json";
 
-        var exitCode = await ExecuteWithRunner(Substitute.For<IStressTestRunner>(), ["--config", path]);
+        var exitCode = await ExecuteWithRunner(
+            Substitute.For<IStressTestRunner>(),
+            ["--config", path],
+            deps => deps.ScenarioReader.ReadAsync(path, Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromException<StressTestScenarioDocument>(new FileNotFoundException())));
 
         Assert.Equal(1, exitCode);
     }
@@ -1404,14 +1396,16 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_MergeHeadersFile_When_HeadersFlagProvided()
     {
-        var headersPath = await WriteTempHeadersAsync("""{ "X-Correlation-Id": "run-42" }""");
+        const string headersPath = "headers.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
         await ExecuteWithRunner(
             stressTestRunner,
-            [.. CreateArgs(), "--headers", headersPath]);
+            [.. CreateArgs(), "--headers", headersPath],
+            deps => deps.HeadersReader.ReadAsync(headersPath, Arg.Any<CancellationToken>())
+                .Returns(new Dictionary<string, string> { ["X-Correlation-Id"] = "run-42" }));
 
         await stressTestRunner.Received(1).RunAsync(
             Arg.Is<StressTestOptions>(o => o.Headers.ContainsKey("X-Correlation-Id") && o.Headers["X-Correlation-Id"] == "run-42"),
@@ -1431,11 +1425,13 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_ReturnExitCodeOne_When_HeadersFileNotFound()
     {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        const string path = "missing-headers.json";
 
         var exitCode = await ExecuteWithRunner(
             Substitute.For<IStressTestRunner>(),
-            [.. CreateArgs(), "--headers", path]);
+            [.. CreateArgs(), "--headers", path],
+            deps => deps.HeadersReader.ReadAsync(path, Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromException<IReadOnlyDictionary<string, string>>(new FileNotFoundException())));
 
         Assert.Equal(1, exitCode);
     }
@@ -1443,24 +1439,23 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_OverrideConfigHeader_When_CliHeaderExplicit()
     {
-        var configPath = await WriteTempScenarioAsync(
-            """
-            {
-              "url": "https://example.com",
-              "payload": "payload.json",
-              "requests": 1,
-              "interval": "1s",
-              "headers": { "X-Api-Key": "from-config" }
-            }
-            """);
-
+        const string configPath = "scenario.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
         await ExecuteWithRunner(
             stressTestRunner,
-            ["--config", configPath, "--header", "X-Api-Key: from-cli"]);
+            ["--config", configPath, "--header", "X-Api-Key: from-cli"],
+            deps => deps.ScenarioReader.ReadAsync(configPath, Arg.Any<CancellationToken>())
+                .Returns(new StressTestScenarioDocument
+                {
+                    Url = "https://example.com",
+                    Payload = "payload.json",
+                    Requests = 1,
+                    Interval = "1s",
+                    Headers = new Dictionary<string, string> { ["X-Api-Key"] = "from-config" }
+                }));
 
         await stressTestRunner.Received(1).RunAsync(
             Arg.Is<StressTestOptions>(o => o.Headers.ContainsKey("X-Api-Key") && o.Headers["X-Api-Key"] == "from-cli"),
@@ -1512,24 +1507,23 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_OverrideConfigExpectStatus_When_CliExplicit()
     {
-        var configPath = await WriteTempScenarioAsync(
-            """
-            {
-              "url": "https://example.com",
-              "payload": "payload.json",
-              "requests": 1,
-              "interval": "1s",
-              "expectStatus": [200]
-            }
-            """);
-
+        const string configPath = "scenario.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
         await ExecuteWithRunner(
             stressTestRunner,
-            ["--config", configPath, "--expect-status", "201"]);
+            ["--config", configPath, "--expect-status", "201"],
+            deps => deps.ScenarioReader.ReadAsync(configPath, Arg.Any<CancellationToken>())
+                .Returns(new StressTestScenarioDocument
+                {
+                    Url = "https://example.com",
+                    Payload = "payload.json",
+                    Requests = 1,
+                    Interval = "1s",
+                    ExpectStatus = [200]
+                }));
 
         await stressTestRunner.Received(1).RunAsync(
             Arg.Is<StressTestOptions>(o => o.ExpectedStatusCodes.SetEquals(new HashSet<int> { 201 })),
@@ -1557,32 +1551,42 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_WriteReportFile_When_ReportFlagProvided()
     {
-        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        const string reportPath = "report.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
-        await ExecuteWithRunner(
-            stressTestRunner,
-            [.. CreateArgs(), "--report", reportPath]);
+        var deps = new SubstitutedAppDependencies(stressTestRunner);
+        await new StressorAppRunner(deps.BuildProvider()).RunAsync(
+            [.. CreateArgs(), "--report", reportPath],
+            TestCancellation.Token);
 
-        Assert.True(File.Exists(reportPath));
-        var json = await File.ReadAllTextAsync(reportPath, TestCancellation.Token);
-        Assert.Contains("\"exitCode\": 0", json, StringComparison.Ordinal);
+        await deps.ReportWriter.Received(1).WriteAsync(
+            Arg.Any<SessionReport>(),
+            Arg.Is<string>(path => path == reportPath),
+            0,
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Should_ReturnExitCodeOne_When_ReportWriteFails()
     {
-        var blockingFile = Path.GetTempFileName();
-        var reportPath = Path.Combine(blockingFile, "report.json");
+        const string reportPath = "report.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
         var exitCode = await ExecuteWithRunner(
             stressTestRunner,
-            [.. CreateArgs(), "--report", reportPath]);
+            [.. CreateArgs(), "--report", reportPath],
+            deps => deps.ReportWriter.WriteAsync(
+                    Arg.Any<SessionReport>(),
+                    Arg.Any<string>(),
+                    Arg.Any<int>(),
+                    Arg.Any<string>(),
+                    Arg.Any<CancellationToken>())
+                .Returns<Task>(_ => throw new IOException("write failed")));
 
         Assert.Equal(1, exitCode);
     }
@@ -1590,35 +1594,42 @@ public class StressorAppRunnerTests
     [Fact]
     public async Task Should_OverrideConfigReportPath_When_CliExplicit()
     {
-        var configPath = await WriteTempScenarioAsync(
-            """
-            {
-              "url": "https://example.com",
-              "payload": "payload.json",
-              "requests": 1,
-              "interval": "1s",
-              "report": "./from-config.json"
-            }
-            """);
-        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        const string configPath = "scenario.json";
+        const string reportPath = "report.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new SessionReport(callInfo.ArgAt<StressTestOptions>(0), [], false));
 
-        await ExecuteWithRunner(
-            stressTestRunner,
-            ["--config", configPath, "--report", reportPath]);
+        var deps = new SubstitutedAppDependencies(stressTestRunner);
+        deps.ScenarioReader.ReadAsync(configPath, Arg.Any<CancellationToken>())
+            .Returns(new StressTestScenarioDocument
+            {
+                Url = "https://example.com",
+                Payload = "payload.json",
+                Requests = 1,
+                Interval = "1s",
+                Report = "./from-config.json"
+            });
+
+        await new StressorAppRunner(deps.BuildProvider()).RunAsync(
+            ["--config", configPath, "--report", reportPath],
+            TestCancellation.Token);
 
         await stressTestRunner.Received(1).RunAsync(
             Arg.Is<StressTestOptions>(o => o.ReportFilePath == reportPath),
             Arg.Any<CancellationToken>());
-        Assert.True(File.Exists(reportPath));
+        await deps.ReportWriter.Received(1).WriteAsync(
+            Arg.Any<SessionReport>(),
+            Arg.Is<string>(path => path == reportPath),
+            Arg.Any<int>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Should_IncludeExitCodeInReport_When_SessionHasFailures()
     {
-        var reportPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        const string reportPath = "report.json";
         var stressTestRunner = Substitute.For<IStressTestRunner>();
         var options = CreateOptions();
         var report = new SessionReport(
@@ -1627,28 +1638,18 @@ public class StressorAppRunnerTests
             false);
         stressTestRunner.RunAsync(Arg.Any<StressTestOptions>(), Arg.Any<CancellationToken>()).Returns(report);
 
-        var exitCode = await ExecuteWithRunner(
-            stressTestRunner,
-            [.. CreateArgs(), "--report", reportPath]);
+        var deps = new SubstitutedAppDependencies(stressTestRunner);
+        var exitCode = await new StressorAppRunner(deps.BuildProvider()).RunAsync(
+            [.. CreateArgs(), "--report", reportPath],
+            TestCancellation.Token);
 
         Assert.Equal(1, exitCode);
-        var json = await File.ReadAllTextAsync(reportPath, TestCancellation.Token);
-        Assert.Contains("\"exitCode\": 1", json, StringComparison.Ordinal);
-        Assert.Contains("\"failed\": 1", json, StringComparison.Ordinal);
-    }
-
-    private static async Task<string> WriteTempHeadersAsync(string content)
-    {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
-        await File.WriteAllTextAsync(path, content, TestCancellation.Token);
-        return path;
-    }
-
-    private static async Task<string> WriteTempScenarioAsync(string content)
-    {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
-        await File.WriteAllTextAsync(path, content, TestCancellation.Token);
-        return path;
+        await deps.ReportWriter.Received(1).WriteAsync(
+            Arg.Any<SessionReport>(),
+            Arg.Is<string>(path => path == reportPath),
+            1,
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
 
     private static string[] CreateArgs(string? method = "POST", string? auth = null, string? verbose = null, string? load = null, string? cycles = null, string? batch = null, string? requests = null, string? duration = null, string? warmup = null, bool progress = false, bool dryRun = false)
@@ -1725,44 +1726,4 @@ public class StressorAppRunnerTests
     private static StressTestOptions CreateOptions() =>
         new("https://example.com", "payload.json", HttpMethod.Post, 1, TimeSpan.FromSeconds(1), 1);
 
-    [Fact]
-    public async Task Should_ReturnExitCodeOne_When_MissingEnvironmentVariableInPayload()
-    {
-        var payloadPath = await WriteTempScenarioAsync("""{"t":"${MISSING_VAR}"}""");
-
-        var exitCode = await new StressorAppRunner(CreateIntegrationProvider()).RunAsync(
-            ["--url", "https://example.com", "--payload", payloadPath, "--requests", "1", "--interval", "1s", "--dry-run"],
-            TestCancellation.Token);
-
-        Assert.Equal(1, exitCode);
-    }
-
-    [Fact]
-    public async Task Should_AcceptDryRun_When_UrlAndPayloadUseEnvironmentPlaceholders()
-    {
-        var payloadPath = await WriteTempScenarioAsync("""{"amount": ${AMOUNT}}""");
-
-        Environment.SetEnvironmentVariable("AMOUNT", "5");
-        Environment.SetEnvironmentVariable("BASE_URL", "https://example.com");
-        try
-        {
-            var exitCode = await new StressorAppRunner(CreateIntegrationProvider()).RunAsync(
-                [
-                    "--url", "${BASE_URL}/orders",
-                    "--payload", payloadPath,
-                    "--requests", "1",
-                    "--interval", "1s",
-                    "--cycles", "1",
-                    "--dry-run"
-                ],
-                TestCancellation.Token);
-
-            Assert.Equal(0, exitCode);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("AMOUNT", null);
-            Environment.SetEnvironmentVariable("BASE_URL", null);
-        }
-    }
 }
